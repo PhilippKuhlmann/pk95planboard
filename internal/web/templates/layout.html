@@ -11,13 +11,20 @@
     <link rel="icon" href="/ui/logos/planboard.svg?v={{.Version}}" type="image/svg+xml">
 
     <script src="/ui/theme.js?v={{.Version}}"></script>
+    <script>
+        /* Sidebar stage on wide screens (offen, symbole, aus), set before the first paint: planboard.js planLayout. */
+        try {
+            var m = localStorage.getItem('pb-menu') || (localStorage.getItem('menu-eingeklappt') === '1' ? 'aus' : 'offen');
+            document.documentElement.dataset.menu = ['offen', 'symbole', 'aus'].indexOf(m) < 0 ? 'offen' : m;
+        } catch (e) { document.documentElement.dataset.menu = 'offen'; }
+    </script>
     <link rel="stylesheet" href="/ui/pk95.css?v={{.Version}}">
     <link rel="stylesheet" href="/static/planboard.css?v={{.Version}}">
     <script src="/static/planboard.js?v={{.Version}}" defer></script>
     <script src="/ui/pk95.js?v={{.Version}}" defer></script>
 </head>
 
-<body class="antialiased font-DINPro bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-100" x-data="seitenlayout"
+<body class="antialiased font-DINPro bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-100" x-data="planLayout"
     x-on:keydown.escape.window="mobilOffen && mobilUmschalten(false)" data-login-url="/login">
 
     <nav class="fixed top-0 z-50 flex h-16 w-full items-center justify-between gap-3 border-b border-gray-200 bg-white pl-3 pr-5 max-[480px]:gap-1.5 max-[480px]:pl-1 max-[480px]:pr-1.5 dark:border-gray-700 dark:bg-gray-800">
@@ -27,11 +34,11 @@
                 <span class="sr-only">Seitenleiste öffnen</span>
                 {{icon "menu" "" ""}}
             </button>
-            <button type="button" x-on:click="menuUmschalten()"
-                :aria-expanded="(! menuEin).toString()"
-                :data-tip="menuEin ? 'Menü ausklappen' : 'Menü einklappen'"
+            <button type="button" x-on:click="menuWeiter()" aria-controls="logo-sidebar"
+                :aria-expanded="(stufe !== 'aus').toString()"
+                :data-tip="menuTip()"
                 class="bar-btn hidden lg:inline-flex">
-                <span class="sr-only">Menü ein- oder ausklappen</span>
+                <span class="sr-only" x-text="menuTip()">Menü umschalten</span>
                 {{icon "menu" "" ""}}
             </button>
             <a href="/" class="ml-2 flex min-w-0 max-[480px]:ml-0.5" aria-label="PK95 PlanBoard – Board">
@@ -102,36 +109,42 @@
         class="bg-gray-900/50 dark:bg-gray-900/80 fixed inset-0 z-30 lg:hidden" aria-hidden="true"></div>
 
     <aside id="logo-sidebar"
-        class="fixed top-0 left-0 z-40 w-64 h-screen pt-20 transition-transform -translate-x-full text-gray-900 bg-white border-r border-gray-200 lg:translate-x-0 dark:bg-gray-800 dark:border-gray-700"
-        x-bind:class="{ 'lg:-translate-x-full!': menuEin, 'translate-x-0!': mobilOffen }" aria-label="Seitenleiste">
+        class="pb-sidebar fixed top-0 left-0 z-40 w-64 h-screen pt-20 transition-transform -translate-x-full text-gray-900 bg-white border-r border-gray-200 lg:translate-x-0 dark:bg-gray-800 dark:border-gray-700"
+        x-bind:class="{ 'translate-x-0!': mobilOffen }" aria-label="Seitenleiste">
         <div class="flex justify-between flex-col h-full px-3 pb-4 overflow-y-auto bg-white dark:bg-gray-800">
             <ul class="space-y-1">
                 {{- range .Nav}}
                 <li>
                     {{- if eq .Key $.Active}}
-                    <a href="{{.Path}}" aria-current="page" class="group flex items-center w-full rounded-lg font-medium transition-colors p-2 text-sm/normal bg-cerulean-50 text-cerulean-700 dark:bg-gray-700 dark:text-cerulean-400">
+                    <a href="{{.Path}}" aria-current="page" :data-tip="stufe === 'symbole' ? '{{.Label}}' : null" class="pb-nav-link group flex items-center w-full rounded-lg font-medium transition-colors p-2 text-sm/normal bg-cerulean-50 text-cerulean-700 dark:bg-gray-700 dark:text-cerulean-400">
                         {{icon .Icon "shrink-0 transition-colors w-5 h-5 text-cerulean-600 dark:text-cerulean-500" ""}}
-                        <span class="flex-1 text-left truncate ml-3">{{.Label}}</span>
+                        <span class="pb-nav-label flex-1 text-left truncate ml-3">{{.Label}}</span>
                     </a>
                     {{- else}}
-                    <a href="{{.Path}}" class="group flex items-center w-full rounded-lg font-medium transition-colors p-2 text-sm/normal text-gray-700 hover:bg-gray-100 hover:text-cerulean-700 dark:text-gray-200 dark:hover:bg-gray-700/50 dark:hover:text-cerulean-400">
+                    <a href="{{.Path}}" :data-tip="stufe === 'symbole' ? '{{.Label}}' : null" class="pb-nav-link group flex items-center w-full rounded-lg font-medium transition-colors p-2 text-sm/normal text-gray-700 hover:bg-gray-100 hover:text-cerulean-700 dark:text-gray-200 dark:hover:bg-gray-700/50 dark:hover:text-cerulean-400">
                         {{icon .Icon "shrink-0 transition-colors w-5 h-5 text-gray-400 group-hover:text-cerulean-600 dark:text-gray-500 dark:group-hover:text-cerulean-500" ""}}
-                        <span class="flex-1 text-left truncate ml-3">{{.Label}}</span>
+                        <span class="pb-nav-label flex-1 text-left truncate ml-3">{{.Label}}</span>
                     </a>
                     {{- end}}
                 </li>
                 {{- end}}
             </ul>
 
-            <span class="mt-10 pt-3 text-center text-xs/normal text-gray-500 border-t border-gray-200 dark:border-gray-700 dark:text-gray-400">
-                PK95 PlanBoard {{.Version}}
-            </span>
+            <div class="pb-side-foot mt-10 flex items-center gap-2 pt-3 border-t border-gray-200 dark:border-gray-700">
+                <span class="pb-nav-label flex-1 truncate text-center text-xs/normal text-gray-500 dark:text-gray-400">PK95 PlanBoard {{.Version}}</span>
+                <button type="button" x-on:click="setze(stufe === 'symbole' ? 'offen' : 'symbole')"
+                    :data-tip="stufe === 'symbole' ? 'Menü einblenden' : 'Nur Symbole zeigen'"
+                    class="bar-btn hidden lg:inline-flex">
+                    <span class="sr-only" x-text="stufe === 'symbole' ? 'Menü einblenden' : 'Nur Symbole zeigen'">Nur Symbole zeigen</span>
+                    {{icon "chevron-down" "pb-chev h-4 w-4" ""}}
+                </button>
+            </div>
         </div>
     </aside>
 
-    <div class="mt-16 lg:ml-64" x-bind:class="{ 'lg:ml-0!': menuEin }"></div>
+    <div class="pb-main mt-16 lg:ml-64"></div>
 
-    <main class="lg:ml-64 pb-10" x-bind:class="{ 'lg:ml-0!': menuEin }">
+    <main class="pb-main lg:ml-64 pb-10">
         {{- if .Demo}}
         <div class="m-3 mb-0 flex items-center gap-2 rounded-lg border border-cerulean-200 bg-cerulean-50 px-3 py-2 text-sm text-cerulean-800 dark:border-cerulean-900 dark:bg-cerulean-950 dark:text-cerulean-200"
             role="note" data-demo-banner>

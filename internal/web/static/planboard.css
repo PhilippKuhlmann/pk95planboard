@@ -263,3 +263,23 @@ input[type="checkbox"]:checked + .pb-inline-input { text-decoration: line-throug
 }
 
 @media (min-width: 640px) { .pb-filter-tools { margin-left: auto; } }
+
+/* Sidebar stages on wide screens: html[data-menu] = offen | symbole | aus (planboard.js planLayout). */
+.pb-chev { transform: rotate(90deg); transition: transform .15s; }
+@media (min-width: 1024px) {
+    html[data-menu="symbole"] .pb-sidebar { width: 4rem; }
+    html[data-menu="symbole"] .pb-sidebar > div { padding-left: .75rem; padding-right: .75rem; }
+    html[data-menu="symbole"] .pb-nav-link { justify-content: center; }
+    html[data-menu="symbole"] .pb-nav-label {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    html[data-menu="symbole"] .pb-side-foot { justify-content: center; }
+    html[data-menu="symbole"] .pb-chev { transform: rotate(-90deg); }
+    html[data-menu="symbole"] .pb-main { margin-left: 4rem; }
+    html[data-menu="aus"] .pb-sidebar { translate: -100% 0; }
+    html[data-menu="aus"] .pb-main { margin-left: 0; }
+    .pb-main { transition: margin-left .15s; }
+    .pb-sidebar { transition-property: transform, translate, width; }
+}
+

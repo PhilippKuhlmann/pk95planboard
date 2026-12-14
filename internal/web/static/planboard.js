@@ -49,6 +49,34 @@
     });
 
     document.addEventListener('alpine:init', () => {
+        /*
+         * The page frame. On wide screens the sidebar has three stages: offen (icons and labels),
+         * symbole (icons only, the label as tooltip) and aus (hidden). The stage lives on <html data-menu>,
+         * set before the first paint by the inline script in layout.html; planboard.css draws it.
+         * On a phone the sidebar stays the kit's overlay (mobilOffen).
+         */
+        const STAGES = ['offen', 'symbole', 'aus'];
+        const NEXT_TIP = { offen: 'Nur Symbole zeigen', symbole: 'Menü ausblenden', aus: 'Menü einblenden' };
+        Alpine.data('planLayout', () => ({
+            stufe: STAGES.includes(document.documentElement.dataset.menu) ? document.documentElement.dataset.menu : 'offen',
+            mobilOffen: false,
+            setze(stufe) {
+                this.stufe = stufe;
+                document.documentElement.dataset.menu = stufe;
+                try { localStorage.setItem('pb-menu', stufe); } catch (e) { /* private mode: only this page */ }
+            },
+            menuWeiter() {
+                this.setze(STAGES[(STAGES.indexOf(this.stufe) + 1) % STAGES.length]);
+            },
+            menuTip() {
+                return NEXT_TIP[this.stufe];
+            },
+            mobilUmschalten(offen) {
+                this.mobilOffen = offen === undefined ? !this.mobilOffen : offen;
+                document.body.classList.toggle('overflow-hidden', this.mobilOffen);
+            },
+        }));
+
         // ---------------------------------------------------------------- board
         Alpine.data('board', () => ({
             columns: [],
