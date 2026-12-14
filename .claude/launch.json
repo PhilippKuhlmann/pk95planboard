@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "planboard-demo",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["PK95_DEMO=1", "PK95PLANBOARD_LISTEN=127.0.0.1:8095", "go", "run", "."],
+      "port": 8095
+    }
+  ]
+}

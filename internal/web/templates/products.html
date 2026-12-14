@@ -1,0 +1,109 @@
+{{/* Products: what is planned, with progress; dialog to add and edit. Alpine "products". */}}
+{{define "content"}}
+<div data-page x-data="products" x-on:pk95-close="dialog = null">
+    <script type="application/json" id="pb-data">{{.Data}}</script>
+
+    {{template "header-start" (dict "Title" "Produkte" "Sub" "Was du planst – je Produkt die offenen und fertigen Karten.")}}
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button type="button" class="{{template "btn-blue"}}" x-on:click="open()" data-new-product>
+                {{icon "plus" "h-4 w-4" ""}}
+                Produkt hinzufügen
+            </button>
+        </div>
+    </div>
+
+    <div x-show="!list.length" x-cloak class="m-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white/50 px-6 py-12 text-center dark:border-gray-700 dark:bg-gray-800/40" data-empty>
+        {{icon "box" "h-10 w-10 text-gray-300 dark:text-gray-600" "1.3"}}
+        <div class="text-sm text-gray-500 dark:text-gray-400">Noch keine Produkte. Lege das erste an, um Karten danach zu ordnen.</div>
+    </div>
+
+    <div x-show="list.length" class="m-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-products>
+        <template x-for="p in active()" :key="p.id">
+            <article class="pb-product" :data-color="p.color" data-product>
+                <div class="flex items-start gap-3">
+                    <span class="pb-swatch-static mt-0.5" aria-hidden="true"></span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="truncate font-DINPro-bold text-gray-900 dark:text-gray-100" x-text="p.name"></h2>
+                        <p class="mt-0.5 line-clamp-2 text-sm text-gray-500 dark:text-gray-400" x-text="p.description || 'Keine Beschreibung.'"></p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <button type="button" class="pb-icon-btn" x-on:click="open(p)" :aria-label="p.name + ' bearbeiten'" data-tip="Bearbeiten">{{icon "pencil" "h-4 w-4" ""}}</button>
+                        <button type="button" class="pb-icon-btn pb-danger" x-on:click="remove(p)" :aria-label="p.name + ' löschen'" data-tip="Löschen">{{icon "trash" "h-4 w-4" ""}}</button>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex items-baseline justify-between text-xs text-gray-500 dark:text-gray-400">
+                        <span><span class="font-DINPro-bold text-gray-900 dark:text-gray-100" x-text="p.open"></span> offen · <span x-text="p.done"></span> fertig</span>
+                        <span x-text="percent(p) + ' %'"></span>
+                    </div>
+                    <div class="pb-progress mt-1.5" role="progressbar" :aria-valuenow="percent(p)" aria-valuemin="0" aria-valuemax="100" :aria-label="'Fortschritt ' + p.name">
+                        <span :style="'width:' + percent(p) + '%'"></span>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center justify-between gap-2">
+                    <a :href="'/?product=' + p.id" class="{{template "btn-gray-sm"}}">{{icon "board" "h-4 w-4" ""}} Auf dem Board</a>
+                    <button type="button" class="text-xs text-gray-500 hover:text-cerulean-700 dark:text-gray-400 dark:hover:text-cerulean-300" x-on:click="archive(p, true)">Archivieren</button>
+                </div>
+            </article>
+        </template>
+    </div>
+
+    <p x-show="unassigned.open + unassigned.done" x-cloak class="mx-3 text-sm text-gray-500 dark:text-gray-400">
+        Ohne Produkt: <span x-text="unassigned.open"></span> offen, <span x-text="unassigned.done"></span> fertig –
+        <a href="/?product=none" class="font-medium text-cerulean-700 hover:underline dark:text-cerulean-300">auf dem Board zeigen</a>
+    </p>
+
+    <section x-show="archived().length" x-cloak class="m-3 mt-6" data-archived>
+        <h2 class="mb-2 flex items-center gap-2 font-DINPro-bold text-sm text-gray-700 dark:text-gray-300">{{icon "archive" "h-4 w-4" ""}} Archiviert</h2>
+        <div class="rounded-xl border border-gray-200 bg-white shadow-xs dark:border-gray-700 dark:bg-gray-800">
+            <ul class="divide-y divide-gray-100 dark:divide-gray-700">
+                <template x-for="p in archived()" :key="p.id">
+                    <li class="flex items-center gap-3 px-4 py-2.5" :data-color="p.color">
+                        <span class="pb-dot" aria-hidden="true"></span>
+                        <span class="min-w-0 flex-1 truncate text-sm text-gray-700 dark:text-gray-300" x-text="p.name"></span>
+                        <span class="hidden text-xs text-gray-500 sm:inline dark:text-gray-400" x-text="p.open + ' offen · ' + p.done + ' fertig'"></span>
+                        <button type="button" class="{{template "btn-gray-sm"}}" x-on:click="archive(p, false)">Zurückholen</button>
+                        <button type="button" class="pb-icon-btn pb-danger" x-on:click="remove(p)" :aria-label="p.name + ' löschen'" data-tip="Löschen">{{icon "trash" "h-4 w-4" ""}}</button>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </section>
+
+    <template x-if="dialog">
+        <div x-on:submit.prevent="save()">
+        {{template "modal-start" (dict "Id" "product-dialog" "Title" "dialog.id ? 'Produkt bearbeiten' : 'Produkt hinzufügen'")}}
+            <div class="grid gap-5" data-product-form>
+                <div class="flex min-w-0 flex-col">
+                    {{template "field-label" (dict "For" "product-name" "Text" "Name" "Required" true)}}
+                    <input id="product-name" type="text" x-model="form.name" maxlength="60" autocomplete="off" placeholder="z. B. Kundenportal"
+                        class="{{template "input"}} mt-1.5 block w-full" :class="dialog.errors.name && 'border-red-500'">
+                    {{template "dlg-err" "name"}}
+                </div>
+                <div class="flex min-w-0 flex-col">
+                    {{template "field-label" (dict "For" "product-description" "Text" "Beschreibung")}}
+                    <textarea id="product-description" rows="3" x-model="form.description" maxlength="500"
+                        class="{{template "input"}} mt-1.5 block w-full resize-y text-sm"></textarea>
+                    {{template "dlg-err" "description"}}
+                </div>
+                <div class="flex min-w-0 flex-col">
+                    <span class="{{template "label"}}">Farbe</span>
+                    {{template "color-picker" colors}}
+                    <span class="{{template "hilfe"}}">Markiert die Karten des Produkts auf dem Board.</span>
+                </div>
+                <label class="mt-1 inline-flex items-start gap-2" x-show="dialog.id">
+                    <input type="checkbox" x-model="form.archived" class="{{template "checkbox"}}">
+                    <span class="text-sm text-gray-700 dark:text-gray-300">
+                        Archiviert
+                        <span class="block text-xs text-gray-500 dark:text-gray-400">Archivierte Produkte und ihre Karten verschwinden vom Board, bleiben aber erhalten.</span>
+                    </span>
+                </label>
+            </div>
+        {{template "modal-footer"}}
+                <button type="button" class="{{template "btn-gray"}} max-sm:min-h-11" x-on:click="requestClose()">Abbrechen</button>
+                <button type="submit" class="{{template "btn-blue"}} max-sm:min-h-11" :disabled="busy">Speichern</button>
+        {{template "modal-end"}}
+        </div>
+    </template>
+</div>
+{{end}}

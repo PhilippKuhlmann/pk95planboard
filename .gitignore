@@ -1,0 +1,7 @@
+/pk95planboard
+/dist
+/data
+*.db
+*.db-*
+.env
+.DS_Store

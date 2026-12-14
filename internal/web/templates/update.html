@@ -1,0 +1,88 @@
+{{/* Einstellungen → Aktualisierung: new versions of PK95 PlanBoard itself. Alpine "updatePage". */}}
+{{define "content"}}
+<div data-page x-data="updatePage">
+    <script type="application/json" id="pb-data">{{.Data}}</script>
+
+    {{template "header-start" (dict "Title" "Einstellungen" "Sub" "Neue Versionen von PK95 PlanBoard finden und installieren.")}}
+    </div>
+    {{template "settings-tabs" "update"}}
+
+    <div class="m-3 max-w-3xl space-y-3">
+        <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-xs dark:border-gray-700 dark:bg-gray-800" data-update>
+            <h2 class="{{template "card"}}">Aktualisierung</h2>
+            <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+                <dt class="text-gray-500 dark:text-gray-400">Installiert</dt>
+                <dd class="text-gray-900 dark:text-gray-100">PK95 PlanBoard <span x-text="info.current"></span></dd>
+                <dt class="text-gray-500 dark:text-gray-400">Neueste Version</dt>
+                <dd class="flex flex-wrap items-center gap-2 text-gray-900 dark:text-gray-100">
+                    <template x-if="info.latest">
+                        <span class="flex flex-wrap items-center gap-2">
+                            <span x-text="info.latest"></span>
+                            <span x-show="!busy && info.available" class="{{template "badge"}} bg-cerulean-100 text-cerulean-800 dark:bg-cerulean-900/60 dark:text-cerulean-200">Neu</span>
+                            <span x-show="!busy && !info.available" class="{{template "badge"}} bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200">Aktuell</span>
+                            <span x-show="info.released" class="text-xs text-gray-500 dark:text-gray-400" x-text="'vom ' + when(info.released)"></span>
+                        </span>
+                    </template>
+                    <span x-show="!info.latest" class="text-gray-500 dark:text-gray-400">noch nicht nachgesehen</span>
+                </dd>
+                <dt class="text-gray-500 dark:text-gray-400">Zuletzt nachgesehen</dt>
+                <dd class="text-gray-900 dark:text-gray-100">
+                    <span x-text="info.checked ? when(info.checked) : '–'"></span>
+                    <span x-show="info.error" class="mt-0.5 block text-xs text-red-600 dark:text-red-400" x-text="info.error"></span>
+                </dd>
+            </dl>
+
+            <div x-show="busy" class="mt-4 flex items-start gap-2 rounded-lg border border-cerulean-200 bg-cerulean-50 px-3 py-2 text-sm text-cerulean-800 dark:border-cerulean-900 dark:bg-cerulean-950 dark:text-cerulean-200" role="status">
+                {{icon "refresh" "mt-0.5 h-4 w-4 shrink-0 animate-spin" ""}}
+                <div><span class="font-DINPro-bold" x-text="'Update auf ' + info.phase_version + ' läuft.'"></span> <span x-text="stepText()"></span> Die Seite lädt danach von selbst neu.</div>
+            </div>
+            <div x-show="!busy && info.phase === 'failed' && info.phase_version !== info.current" class="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
+                {{icon "info" "mt-0.5 h-4 w-4 shrink-0" ""}}
+                <div><span class="font-DINPro-bold" x-text="'Update auf ' + info.phase_version + ' fehlgeschlagen.'"></span>
+                    <span x-text="info.phase_error"></span>
+                    <span x-text="info.restored ? 'Die bisherige Version ' + info.current + ' wurde zurückgeholt und läuft.' : 'Es läuft weiterhin ' + info.current + '.'"></span></div>
+            </div>
+
+            <div x-show="info.available && info.notes" class="mt-4">
+                <h3 class="text-sm font-DINPro-bold text-gray-900 dark:text-gray-100" x-text="'Neu in ' + info.latest"></h3>
+                <p class="mt-1 whitespace-pre-line text-sm text-gray-700 dark:text-gray-300" x-text="info.notes"></p>
+            </div>
+
+            <div x-show="setupNeeded()" class="mt-4" data-update-setup>
+                <h3 class="text-sm font-DINPro-bold text-gray-900 dark:text-gray-100" x-text="info.container ? 'Im Container aktualisieren' : 'Installation per Klick einrichten'"></h3>
+                <p class="{{template "hilfe"}}" x-text="info.container
+                    ? 'Ein Container kann sich nicht selbst austauschen. Im Ordner der compose-Datei ausführen:'
+                    : 'PK95 PlanBoard darf sein eigenes Programm nicht ändern. Das übernimmt ein Helfer mit Root-Rechten, der nur signierte, neuere Versionen annimmt. Einmalig auf diesem Server als root ausführen, danach die Seite neu laden:'"></p>
+                <div class="mt-2 flex items-center gap-2">
+                    <code class="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg bg-gray-100 px-3 py-2 font-mono text-xs text-gray-900 dark:bg-gray-900/60 dark:text-gray-100" x-text="setupCommand()"></code>
+                    <button type="button" class="{{template "symbol-gray"}}" data-tip="Kopieren" aria-label="Befehl kopieren" x-on:click="$kopieren(setupCommand())">{{icon "copy" "h-4 w-4" ""}}</button>
+                </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+                <button type="button" x-show="info.available && (info.helper || !setupNeeded())" class="{{template "btn-blue"}}" x-bind:disabled="!info.can_install || working" x-on:click="install()" data-update-install>
+                    {{icon "download" "h-4 w-4" ""}}<span x-text="'Version ' + info.latest + ' installieren'"></span>
+                </button>
+                <button type="button" class="{{template "btn-gray"}}" x-bind:disabled="busy || working || !info.source || info.demo" x-on:click="check()" data-update-check>
+                    {{icon "refresh" "h-4 w-4" ""}}Nach Updates suchen
+                </button>
+                <span x-show="!busy && info.reason && (!info.source || info.demo || (info.available && info.helper && !info.can_install))" class="text-xs text-gray-500 dark:text-gray-400" x-text="info.reason"></span>
+            </div>
+        </section>
+
+        <section x-show="info.source" class="rounded-xl border border-gray-200 bg-white p-4 shadow-xs dark:border-gray-700 dark:bg-gray-800">
+            <h2 class="{{template "card"}}">Automatisch</h2>
+            <label class="mt-3 flex items-start gap-3">
+                <input type="checkbox" class="{{template "checkbox"}}" x-bind:checked="info.auto_check" x-bind:disabled="info.demo || info.auto_install" x-on:change="save({auto_check: $event.target.checked})" data-auto-check>
+                <span><span class="{{template "label"}}">Alle 12 Stunden nach neuen Versionen sehen</span>
+                    <span class="{{template "hilfe"}}">Übertragen wird nur die Versionsnummer, an GitHub.</span></span>
+            </label>
+            <label class="mt-4 flex items-start gap-3">
+                <input type="checkbox" class="{{template "checkbox"}}" x-bind:checked="info.auto_install" x-bind:disabled="info.demo" x-on:change="save({auto_install: $event.target.checked})" data-auto-install>
+                <span><span class="{{template "label"}}">Neue Versionen automatisch installieren</span>
+                    <span class="{{template "hilfe"}}" x-text="'Nachts zwischen ' + info.window + ', mit Sicherung der Datenbank vorher. Startet eine neue Version nicht, kommt die bisherige zurück und diese Version wird nicht noch einmal versucht.' + (info.helper ? '' : ' Wirkt erst, wenn der Update-Helfer eingerichtet ist.')"></span></span>
+            </label>
+        </section>
+    </div>
+</div>
+{{end}}
