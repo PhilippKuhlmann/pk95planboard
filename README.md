@@ -139,3 +139,9 @@ Signiert wird mit `~/.config/pk95planboard/release.key` (nur auf dem Entwicklung
 öffentliche Schlüssel steht in `internal/selfupdate`). Ohne diesen Schlüssel nimmt keine
 Installation mehr Updates an – bitte sicher aufbewahren.
 
+## Lizenz
+
+PK95 PlanBoard ist freie Software unter der [GNU Affero General Public License, Version 3](LICENSE)
+(AGPL-3.0-only), Copyright © 2026 Philipp Kuhlmann. Du darfst es nutzen, ändern und weitergeben. Gibst du es weiter
+oder bietest du eine geänderte Version über ein Netzwerk an, gehört der Quellcode unter derselben Lizenz dazu.
+Mitgelieferte Bibliotheken, Schriften und Daten behalten ihre eigenen Lizenzen.
