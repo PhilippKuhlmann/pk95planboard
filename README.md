@@ -123,10 +123,18 @@ Spalten und Produkte werden per Name oder ID angegeben. Spalten selbst
 | PUT | `/api/columns/order` | `{"ids":[…]}` |
 | PUT/DELETE | `/api/columns/{id}` | Löschen nur, wenn leer |
 | POST | `/api/cards` | |
-| GET/PUT/DELETE | `/api/cards/{id}` | |
+| GET/PUT/DELETE | `/api/cards/{id}` | `PUT`: nur die zu ändernden Felder, optional mit `base` (siehe unten) |
 | POST | `/api/cards/{id}/move` | `{"column_id":3,"index":0}` |
 
 Fehler bei Eingaben kommen als `422` mit `{"error":…,"fields":{…}}`.
+
+`PUT /api/cards/{id}` ändert die mitgeschickten Felder. Schickt der Aufrufer dazu `base` mit, also den
+Stand dieser Felder, von dem er ausging (`{"title":"Neu","base":{"title":"Alt"}}`), werden Änderungen,
+die inzwischen an anderer Stelle gemacht wurden, nicht überschrieben: Andere Felder bleiben, eine
+Checkliste wird Punkt für Punkt zusammengeführt. Wurde dasselbe Feld an beiden Stellen verschieden
+geändert, kommt `409` mit `{"error":…,"conflicts":{"feld":<aktueller Wert>},"card":{…}}`, und es wird
+nichts gespeichert. Ohne `base` gilt wie bisher: Die mitgeschickten Felder werden gesetzt (so arbeiten die
+MCP-Werkzeuge).
 
 ## Release
 

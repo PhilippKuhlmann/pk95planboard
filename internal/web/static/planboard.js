@@ -43,6 +43,21 @@
             : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700');
     }
 
+    // The fields of a card the dialog edits, in the form the API takes them.
+    const CARD_FIELDS = ['title', 'description', 'product_id', 'column_id', 'kind', 'priority', 'due', 'release', 'labels', 'checklist'];
+
+    /** A card's editable fields as the API takes them: the base a save says it started from. */
+    function snapshot(card) {
+        return {
+            title: card.title, description: card.description, product_id: card.product_id || 0,
+            column_id: card.column_id, kind: card.kind, priority: card.priority, due: card.due || '',
+            release: card.release || '', labels: [...card.labels],
+            checklist: card.checklist.map((i) => ({ text: i.text, done: !!i.done })),
+        };
+    }
+
+    const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
     const emptyCard = (col, product) => ({
         title: '', description: '', product_id: product, column_id: col, kind: 'feature', priority: 'normal',
         due: '', release: '', labels: '', checklist: [],
@@ -248,9 +263,43 @@
                         release: card.release, labels: card.labels.join(', '),
                         checklist: card.checklist.map((i) => ({ ...i })),
                     },
+                    // what this dialog started from: a save sends only the fields changed since, with
+                    // their values here, so changes made elsewhere meanwhile (another tab, MCP) survive
+                    base: snapshot(card),
+                    conflicts: {},
                     errors: {},
                     newItem: '',
                 };
+            },
+            // -- changed elsewhere while the dialog was open (409)
+            conflictOf(field) {
+                return !!(this.dialog && this.dialog.conflicts && field in this.dialog.conflicts);
+            },
+            hasConflicts() {
+                return !!(this.dialog && this.dialog.conflicts && Object.keys(this.dialog.conflicts).length);
+            },
+            conflictText(field) {
+                if (!this.conflictOf(field)) return '';
+                const v = this.dialog.conflicts[field];
+                switch (field) {
+                    case 'product_id': return v ? this.productName(v) || '–' : 'Ohne Produkt';
+                    case 'column_id': return (this.columns.find((c) => c.id === v) || {}).name || '–';
+                    case 'kind': return KINDS[v] || v;
+                    case 'priority': return PRIORITIES[v] || v;
+                    case 'due': return v ? dateLong.format(parseDay(v)) : 'Kein Datum';
+                    case 'labels': return v.length ? v.join(', ') : 'Keine';
+                    case 'checklist': return v.length ? v.map((i) => (i.done ? '☑ ' : '☐ ') + i.text).join('\n') : 'Leer';
+                    default: return v === '' ? 'Leer' : v;
+                }
+            },
+            takeTheirs(field) {
+                const d = this.dialog;
+                const v = d.conflicts[field];
+                if (field === 'labels') d.form.labels = v.join(', ');
+                else if (field === 'checklist') d.form.checklist = v.map((i) => ({ ...i }));
+                else d.form[field] = v;
+                delete d.conflicts[field];
+                d.conflicts = { ...d.conflicts };
             },
             closeDialog() {
                 this.dialog = null;
@@ -288,9 +337,18 @@
                 d.errors = {};
                 try {
                     if (d.id) {
-                        const moved = d.card.column_id !== Number(d.form.column_id);
-                        this.replace(await pk95.api(`/api/cards/${d.id}`, { method: 'PUT', body: this.body(d.form) }));
-                        if (moved) await this.reload();
+                        const full = this.body(d.form);
+                        const body = { base: {} };
+                        for (const f of CARD_FIELDS) {
+                            if (sameValue(full[f], d.base[f])) continue;
+                            body[f] = full[f];
+                            body.base[f] = d.base[f];
+                        }
+                        if (Object.keys(body.base).length) {
+                            const saved = await pk95.api(`/api/cards/${d.id}`, { method: 'PUT', body });
+                            this.replace(saved);
+                            if (saved.column_id !== d.card.column_id) await this.reload();
+                        }
                         pk95.notice('success', 'Karte gespeichert.');
                     } else {
                         this.cards.push(await pk95.api('/api/cards', { method: 'POST', body: this.body(d.form) }));
@@ -298,6 +356,16 @@
                     }
                     this.dialog = null;
                 } catch (err) {
+                    if (err.status === 409 && err.data && err.data.conflicts && err.data.card) {
+                        // keep what was typed; show the other version at each field. A second save keeps
+                        // ours for those fields, "Übernehmen" takes theirs.
+                        const now = err.data.card;
+                        this.replace(now);
+                        d.card = now;
+                        for (const f of Object.keys(err.data.conflicts)) d.base[f] = snapshot(now)[f];
+                        d.conflicts = { ...err.data.conflicts };
+                        return;
+                    }
                     failed(err, d.errors);
                 } finally {
                     this.busy = false;

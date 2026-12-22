@@ -204,6 +204,11 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 		writeError(w, http.StatusUnsupportedMediaType, "Bitte Content-Type: application/json senden.")
 		return false
 	}
+	return decodeJSON(w, b, v)
+}
+
+// decodeJSON unmarshals an already read body into v; on an error it answers and returns false.
+func decodeJSON(w http.ResponseWriter, b []byte, v any) bool {
 	if err := json.Unmarshal(b, v); err != nil {
 		var te *json.UnmarshalTypeError
 		if errors.As(err, &te) && te.Field != "" {
