@@ -20,6 +20,7 @@ type Env struct {
 	UIPassword     string // PK95_UI_PASSWORD
 	UIPasswordHash string // PK95_UI_PASSWORD_HASH (bcrypt), wins over UIPassword
 	UIURL          string // PK95_UI_URL, the interface's HTTPS address (passkeys)
+	TrustedProxies string // PK95_TRUSTED_PROXIES, see web.Config; ignored in Core mode
 }
 
 // Demo login (ui-kit README → Demo mode).
@@ -45,6 +46,10 @@ func FromEnv() Env {
 		UIPassword:     os.Getenv("PK95_UI_PASSWORD"),
 		UIPasswordHash: strings.TrimSpace(os.Getenv("PK95_UI_PASSWORD_HASH")),
 		UIURL:          strings.TrimSpace(os.Getenv("PK95_UI_URL")),
+		TrustedProxies: os.Getenv("PK95_TRUSTED_PROXIES"),
+	}
+	if e.CoreMode {
+		e.TrustedProxies = ""
 	}
 	if truthy(os.Getenv("PK95_DEMO")) && !e.CoreMode {
 		e.Demo = true
