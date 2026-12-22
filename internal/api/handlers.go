@@ -1,8 +1,10 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -439,28 +441,59 @@ func (a *API) handleCardUpdate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	old, err := a.d.Store.Card(r.Context(), id)
-	if err != nil {
+	var raw json.RawMessage
+	if !decode(w, r, &raw) {
+		return
+	}
+	var u cardUpdate
+	if !decodeJSON(w, raw, &u) {
+		return
+	}
+	c, err := a.d.Store.UpdateCardWith(r.Context(), id, func(old store.Card) (store.Card, error) {
+		// fields left out keep their value; copies, as decoding into a slice reuses its array
+		in := cardInput{ColumnID: old.ColumnID, ProductID: old.ProductID, Title: old.Title, Description: old.Description,
+			Kind: old.Kind, Priority: old.Priority, Due: old.Due, Release: old.Release,
+			Labels: slices.Clone(old.Labels), Checklist: slices.Clone(old.Checklist)}
+		if err := json.Unmarshal(raw, &in); err != nil { // the same types as cardUpdate, which decoded
+			return old, err
+		}
+		if u.Base != nil { // without base the sent fields win, as before
+			if conflicts := mergeCard(&in, old, u); len(conflicts) > 0 {
+				return old, conflictError(conflicts)
+			}
+		}
+		if errs := a.validCard(r, &in); len(errs) > 0 {
+			return old, fieldErrors(errs)
+		}
+		return in.card(), nil
+	})
+	var conflicts conflictError
+	var fields fieldErrors
+	switch {
+	case errors.As(err, &conflicts):
+		writeJSON(w, http.StatusConflict, map[string]any{
+			"error":     "Die Karte wurde inzwischen an anderer Stelle geändert.",
+			"conflicts": map[string]any(conflicts),
+			"card":      c,
+		})
+	case errors.As(err, &fields):
+		writeFields(w, fields)
+	case err != nil:
 		storeError(w, err, "Die Karte")
-		return
+	default:
+		writeJSON(w, http.StatusOK, c)
 	}
-	// fields left out keep their value
-	in := cardInput{ColumnID: old.ColumnID, ProductID: old.ProductID, Title: old.Title, Description: old.Description,
-		Kind: old.Kind, Priority: old.Priority, Due: old.Due, Release: old.Release, Labels: old.Labels, Checklist: old.Checklist}
-	if !decode(w, r, &in) {
-		return
-	}
-	if errs := a.validCard(r, &in); len(errs) > 0 {
-		writeFields(w, errs)
-		return
-	}
-	c, err := a.d.Store.UpdateCard(r.Context(), id, in.card())
-	if err != nil {
-		storeError(w, err, "Die Karte")
-		return
-	}
-	writeJSON(w, http.StatusOK, c)
 }
+
+// conflictError: fields changed both by the request and elsewhere, with their current values.
+type conflictError map[string]any
+
+func (conflictError) Error() string { return "conflict" }
+
+// fieldErrors: the request failed validCard.
+type fieldErrors map[string]string
+
+func (fieldErrors) Error() string { return "invalid" }
 
 func (a *API) handleCardDelete(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)

@@ -608,11 +608,22 @@ func (s *Store) CreateCard(ctx context.Context, c Card, top bool) (Card, error) 
 
 // UpdateCard changes a card's content. A new column puts it at the end there.
 func (s *Store) UpdateCard(ctx context.Context, id int64, c Card) (Card, error) {
+	return s.UpdateCardWith(ctx, id, func(Card) (Card, error) { return c, nil })
+}
+
+// UpdateCardWith reads the card, lets change compute its new content from it and writes that, all in
+// one step: no other change to the card can come in between. An error from change is returned as it
+// is, with the card unchanged. change may read the store, but not write to it.
+func (s *Store) UpdateCardWith(ctx context.Context, id int64, change func(old Card) (Card, error)) (Card, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, err := s.Card(ctx, id)
 	if err != nil {
-		return c, err
+		return old, err
+	}
+	c, err := change(old)
+	if err != nil {
+		return old, err
 	}
 	pos := old.Position
 	done := old.DoneAt
