@@ -74,10 +74,19 @@ Dann <http://localhost:8095> öffnen.
 | `PK95_UI_USER` | `admin` | Benutzername der Weboberfläche |
 | `PK95_UI_PASSWORD` / `PK95_UI_PASSWORD_HASH` | – | Schaltet die Weboberfläche ein (Hash: bcrypt) |
 | `PK95_UI_URL` | – | Öffentliche URL, z. B. `https://planboard.example.com`; schaltet Passkeys ein |
+| `PK95_TRUSTED_PROXIES` | – | IP-Adressen oder Netze (CIDR) des eigenen Reverse-Proxys, mit Komma getrennt, z. B. `192.0.2.10` |
 | `PK95_DEMO` | – | `1` = Demo mit Beispieldaten in einem temporären Ordner |
 | `PK95_CORE_MODE` / `PK95_CORE_TOKEN` | – | Betrieb hinter PK95 Core (eigene Oberfläche aus) |
 
 Ohne Passwort läuft nur die API.
+
+Nach fünf falschen Anmeldungen wartet eine Adresse 15 Minuten. Hinter einem Reverse-Proxy kommen alle
+Besucher von seiner Adresse; mit `PK95_TRUSTED_PROXIES` zählt dann die Besucheradresse aus
+`X-Forwarded-For`, aber nur, wenn die Anfrage wirklich von einem dieser Proxys kommt. Ohne die Variable
+wird der Header nicht beachtet.
+
+„Angemeldet bleiben“ gilt 30 Tage, auch über einen Neustart. Wer Benutzername oder Passwort ändert,
+beendet damit beim nächsten Start alle gemerkten Anmeldungen.
 
 ## MCP (Claude & Co.)
 

@@ -178,14 +178,14 @@ func run() error {
 		sessions := web.NewSessions(nil)
 		// sessions with „Angemeldet bleiben“ outlast a restart
 		if !env.Demo {
-			if err := sessions.Persist(filepath.Join(dataDir, "ui-sessions.json")); err != nil {
+			if err := sessions.Persist(filepath.Join(dataDir, "ui-sessions.json"), web.LoginCheck(env.UIUser, env.UIPassword, env.UIPasswordHash)); err != nil {
 				slog.Warn("web: remembered sessions not loaded", "error", err)
 			}
 		}
 		deps.Session = sessions
 		apiHandler = api.New(deps)
 		ui, err := web.New(web.Config{Version: version, User: env.UIUser, Password: env.UIPassword,
-			PasswordHash: env.UIPasswordHash, URL: env.UIURL, DataDir: dataDir, Demo: env.Demo,
+			PasswordHash: env.UIPasswordHash, URL: env.UIURL, DataDir: dataDir, Demo: env.Demo, TrustedProxies: env.TrustedProxies,
 			API: apiHandler, Sessions: sessions})
 		if err != nil {
 			return err

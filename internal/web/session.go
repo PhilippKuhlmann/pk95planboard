@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
+	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -66,6 +68,7 @@ type Sessions struct {
 	failures map[string][]time.Time
 	pending  map[[32]byte]*challenge // passkey logins, by SHA-256 of their cookie value
 	file     string                  // remembered sessions, "" = memory only
+	check    string                  // bcrypt of the LoginCheck the remembered sessions belong to
 }
 
 // NewSessions returns an empty store; now defaults to time.Now.
@@ -85,25 +88,58 @@ type savedSession struct {
 	Created time.Time `json:"created"`
 }
 
-// Persist loads the remembered sessions from path (a missing file is no error) and keeps the
-// file current from now on.
-func (s *Sessions) Persist(path string) error {
+// savedSessions is the session file: the remembered sessions and the login they belong to.
+type savedSessions struct {
+	Check    string         `json:"check"` // bcrypt of LoginCheck, never the password
+	Sessions []savedSession `json:"sessions"`
+}
+
+// LoginCheck names the login the remembered sessions belong to: user and password (its hash if
+// set, as at the login). Another user or password ends all of them at the next start.
+func LoginCheck(user, password, passwordHash string) string {
+	secret := password
+	if passwordHash != "" {
+		secret = passwordHash
+	}
+	h := sha256.Sum256([]byte(strings.ToLower(user) + "\x00" + secret))
+	return hex.EncodeToString(h[:])
+}
+
+// Persist loads the remembered sessions of the login login (LoginCheck) from path and keeps the
+// file current from now on. A missing file is no error. Sessions of another login, and those of a
+// file from before the login was recorded, are dropped: after a password change nobody stays
+// signed in with the old one.
+func (s *Sessions) Persist(path, login string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.file = path
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return s.newCheckLocked(login)
 	}
 	if err != nil {
 		return err
 	}
-	var saved []savedSession
-	if err := json.Unmarshal(b, &saved); err != nil {
+	var file savedSessions
+	if len(b) > 0 && b[0] == '[' { // the plain list of 0.1.x: no login recorded, not trusted
+		slog.Info("web: remembered sessions of an older version dropped, please sign in again")
+	} else if err := json.Unmarshal(b, &file); err != nil {
+		_ = s.newCheckLocked(login) // sessions remembered from now on belong to this login
 		return err
 	}
+	if file.Check == "" || bcrypt.CompareHashAndPassword([]byte(file.Check), []byte(login)) != nil {
+		if len(file.Sessions) > 0 {
+			slog.Info("web: user or password changed, remembered sessions ended")
+		}
+		if err := s.newCheckLocked(login); err != nil {
+			return err
+		}
+		s.saveLocked()
+		return nil
+	}
+	s.check = file.Check
 	now := s.now()
-	for _, v := range saved {
+	for _, v := range file.Sessions {
 		raw, err := hex.DecodeString(v.Key)
 		if err != nil || len(raw) != 32 || v.CSRF == "" {
 			continue
@@ -116,15 +152,25 @@ func (s *Sessions) Persist(path string) error {
 	return nil
 }
 
+// newCheckLocked records login as the one new remembered sessions belong to.
+func (s *Sessions) newCheckLocked(login string) error {
+	h, err := bcrypt.GenerateFromPassword([]byte(login), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	s.check = string(h)
+	return nil
+}
+
 // saveLocked writes the remembered sessions (0600, replaced atomically).
 func (s *Sessions) saveLocked() {
 	if s.file == "" {
 		return
 	}
-	saved := []savedSession{}
+	saved := savedSessions{Check: s.check, Sessions: []savedSession{}}
 	for k, v := range s.sessions {
 		if v.remember {
-			saved = append(saved, savedSession{Key: hex.EncodeToString(k[:]), User: v.user, CSRF: v.csrf, Created: v.created})
+			saved.Sessions = append(saved.Sessions, savedSession{Key: hex.EncodeToString(k[:]), User: v.user, CSRF: v.csrf, Created: v.created})
 		}
 	}
 	b, _ := json.Marshal(saved)
@@ -355,14 +401,71 @@ func (s *Sessions) Authorize(r *http.Request) (signedIn, csrfOK bool) {
 	return true, equal(r.Header.Get("X-CSRF-Token"), ss.csrf)
 }
 
-// clientAddr is the peer address without port; a proxy in front counts as one client
-// (X-Forwarded-For can be forged and is not trusted).
-func clientAddr(r *http.Request) string {
+// parseProxies reads PK95_TRUSTED_PROXIES: IP addresses or CIDRs, separated by commas.
+// Invalid entries are logged and ignored.
+func parseProxies(raw string) []netip.Prefix {
+	var out []netip.Prefix
+	for _, f := range strings.Split(raw, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(f)
+		if err != nil {
+			a, aerr := netip.ParseAddr(f)
+			if aerr != nil || a.Zone() != "" {
+				slog.Warn("PK95_TRUSTED_PROXIES: neither an IP address nor a CIDR, ignored", "entry", f)
+				continue
+			}
+			p = netip.PrefixFrom(a, a.BitLen())
+		}
+		if a := p.Addr(); a.Is4In6() && p.Bits() >= 96 {
+			p = netip.PrefixFrom(a.Unmap(), p.Bits()-96)
+		}
+		out = append(out, p.Masked())
+	}
+	return out
+}
+
+func (h *Handler) trustedProxy(a netip.Addr) bool {
+	for _, p := range h.proxies {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// clientAddr is the visitor's address for the login limit: the peer address without port.
+// X-Forwarded-For can be forged, so it counts only when the peer is one of the proxies in
+// PK95_TRUSTED_PROXIES: then the rightmost entry that is not such a proxy itself is the visitor
+// (what stands further left came from the visitor). A missing or invalid header leaves the peer.
+func (h *Handler) clientAddr(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
 	}
-	return host
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	peer = peer.Unmap()
+	if !h.trustedProxy(peer.WithZone("")) {
+		return peer.String()
+	}
+	visitor := peer
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		hop, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			return peer.String()
+		}
+		visitor = hop.Unmap().WithZone("")
+		if !h.trustedProxy(visitor) {
+			break
+		}
+	}
+	return visitor.String()
 }
 
 // locked reports how long the address still has to wait before the next login, 0 if it may try.
