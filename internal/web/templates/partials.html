@@ -1,146 +1,20 @@
 {{/*
-    Building blocks of the pages: the markup of ui-kit templates/components.html and of
-    Core's components (x-page-header, x-panel, x-callout, x-segments, x-copy, x-input.*) and
-    PlanBoard partials.
+    Building blocks of the pages, made of the PK95 Design blocks (site/bausteine). The behaviour
+    is pk95-ui.js; what only PlanBoard does is static/planboard.js (plain JS, data-* attributes).
 */}}
 
-{{define "btn-blue"}}items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-800 inline-flex px-4 py-2 text-sm bg-cerulean-600 text-white hover:bg-cerulean-700 focus:ring-cerulean-500{{end}}
-{{define "btn-gray"}}items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-800 inline-flex px-4 py-2 text-sm bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-cerulean-500 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600{{end}}
-{{define "btn-gray-sm"}}items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-800 inline-flex px-3 py-1.5 text-xs bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-cerulean-500 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600{{end}}
-{{define "btn-gray-feld"}}items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-800 inline-flex shrink-0 whitespace-nowrap px-3 py-2 text-sm leading-6 border border-transparent bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-cerulean-500 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-600{{end}}
-{{define "btn-blue-sm-link"}}items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800 inline-flex px-3 py-1.5 text-xs bg-cerulean-600 text-white hover:bg-cerulean-700 focus:ring-cerulean-500{{end}}
-{{define "symbol-blue"}}inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800 text-cerulean-600 hover:border-cerulean-300 hover:bg-cerulean-50 focus:ring-cerulean-500 dark:text-cerulean-400{{end}}
-{{define "symbol-red"}}inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800 text-red-600 hover:border-red-300 hover:bg-red-50 focus:ring-red-500 dark:text-red-400{{end}}
-{{define "symbol-gray"}}inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700 dark:focus:ring-offset-gray-800 text-gray-600 hover:border-gray-300 hover:bg-gray-50 focus:ring-cerulean-500 dark:text-gray-300{{end}}
-{{define "input"}}rounded-lg shadow-xs dark:bg-gray-700 dark:text-gray-100 disabled:opacity-60 border-gray-300 dark:border-gray-700 focus:border-cerulean-500 focus:ring-cerulean-500{{end}}
-{{define "select"}}w-full rounded-lg border bg-white px-3 py-2 text-base shadow-xs dark:bg-gray-700 text-gray-900 dark:text-gray-100 disabled:opacity-60 border-gray-300 dark:border-gray-700 focus:border-cerulean-500 dark:focus:border-cerulean-500 focus:ring-cerulean-500{{end}}
-{{define "textarea"}}w-full min-w-0 resize-y font-mono text-xs leading-relaxed rounded-lg shadow-xs dark:bg-gray-700 dark:text-gray-100 border-gray-300 dark:border-gray-700 focus:border-cerulean-500 focus:ring-cerulean-500{{end}}
-{{define "label"}}block font-medium text-sm text-gray-900 dark:text-gray-100{{end}}
-{{define "hilfe"}}mt-1 block text-xs text-gray-500 dark:text-gray-400{{end}}
-{{define "checkbox"}}mt-0.5 rounded border-gray-300 text-cerulean-600 focus:ring-cerulean-500 dark:border-gray-600 dark:bg-gray-700{{end}}
-{{define "card"}}font-DINPro-bold text-gray-900 dark:text-gray-100{{end}}
-{{define "badge"}}inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium{{end}}
-
-{{/* x-page-header without the actions and the closing tag: dict "Title" "Sub" */}}
-{{define "header-start"}}
-<div class="flex flex-wrap w-full items-center justify-between gap-3 px-3 pt-4 pb-1">
-    <div class="flex min-w-0 flex-col">
-        <h1 class="flex flex-wrap items-center gap-3 text-2xl font-CoconPro text-gray-900 dark:text-gray-100">{{.Title}}</h1>
-        {{- if .Sub}}
-        <div class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{{.Sub}}</div>
-        {{- end}}
-    </div>
-{{end}}
-
-{{/* x-callout ton="gelb": "PK95 PlanBoard antwortet nicht" */}}
+{{/* "PK95 PlanBoard antwortet nicht": the API did not answer the page */}}
 {{define "load-error"}}
-<div class="flex flex-wrap items-center justify-between gap-3 p-4 shadow-xs transition rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-900/20 m-3" data-load-error>
-    <div class="min-w-0 flex-1">
-        <div class="font-DINPro-bold text-amber-900 dark:text-amber-200">PK95 PlanBoard antwortet nicht</div>
-        <div class="text-sm text-amber-800 dark:text-amber-300">{{.}}</div>
-    </div>
-</div>
+<div class="pk-note pk-note--yellow" role="alert" data-load-error><div><b>PK95 PlanBoard antwortet nicht</b>{{.}}</div><a class="pk-btn pk-btn--plain pk-btn--small" href="">Neu laden</a></div>
 {{end}}
 
-{{/* the field error of an Alpine form: errors[key] */}}
-{{define "err"}}
-<p x-show="errors['{{.}}']" x-cloak role="status" aria-live="polite" class="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400 mt-1.5">
-    <svg class="mt-0.5 h-3.5 w-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-        <path fill-rule="evenodd" d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zm-9-4a1 1 0 012 0v5a1 1 0 01-2 0V6zm1 9a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" clip-rule="evenodd" />
-    </svg>
-    <span class="flex flex-col gap-0.5"><span x-text="errors['{{.}}']"></span></span>
-</p>
+{{/* the error of a field, filled by planboard.js from a 422 answer: the field's name */}}
+{{define "err"}}<span class="pk-error" data-error="{{.}}" hidden></span>{{end}}
+
+{{/* the other version of a card field changed elsewhere while the dialog was open (409): the field's name */}}
+{{define "conflict"}}
+<div class="pk-note pk-note--yellow pk-note--slim pb-conflict" data-conflict="{{.}}" hidden><div><b>Inzwischen geändert:</b> <span data-conflict-text></span></div><button type="button" class="pk-btn pk-btn--plain pk-btn--small" data-take-theirs="{{.}}">Übernehmen</button></div>
 {{end}}
 
-
-{{/* x-modal of the kit, opened by the page (inside <template x-if>): dict "Id" "Title" (an
-   Alpine expression for the heading) "Wide" (bool). The page writes the fields, then closes the
-   body with </div>, writes its footer and ends with "modal-end". */}}
-{{define "modal-start"}}
-<div class="fixed inset-0 z-[55] flex items-stretch justify-center sm:items-center sm:p-4"
-    x-data="modal({ close: 'cancel' })" x-on:keydown.escape.prevent.stop="requestClose()" x-on:keydown.tab="trap($event)" data-modal>
-    <div class="absolute inset-0 bg-gray-900/60 transition-opacity duration-150 dark:bg-black/70" :class="shown ? 'opacity-100' : 'opacity-0'"
-        x-on:click="requestClose()" aria-hidden="true"></div>
-    <div x-ref="panel" role="dialog" aria-modal="true" aria-labelledby="{{.Id}}-title"
-        class="relative flex h-dvh w-full flex-col bg-white shadow-xl transition-opacity duration-150 sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl sm:border sm:border-gray-200 dark:bg-gray-800 sm:dark:border-gray-700 {{if .Wide}}sm:max-w-2xl{{else}}sm:max-w-lg{{end}}"
-        :class="shown ? 'opacity-100' : 'opacity-0'">
-        <div class="flex shrink-0 items-start justify-between gap-3 border-b border-gray-200 px-5 py-4 dark:border-gray-700">
-            <h2 id="{{.Id}}-title" class="min-w-0 text-lg font-CoconPro text-gray-900 dark:text-gray-100" x-text="{{.Title}}"></h2>
-            <button type="button" x-on:click="requestClose()" aria-label="Schließen" data-tip="Schließen"
-                class="-m-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-cerulean-500 max-sm:h-11 max-sm:w-11 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white">
-                {{icon "x" "h-5 w-5" "2"}}
-            </button>
-        </div>
-        <form class="flex min-h-0 flex-1 flex-col" novalidate>
-            <div x-ref="body" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [&>*:first-child]:mt-0" x-on:input="dirty = true" x-on:change="dirty = true">
-{{end}}
-
-{{/* the footer row of a dialog: opens it; the page adds its buttons and closes with modal-end */}}
-{{define "modal-footer"}}
-            </div>
-            <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-gray-200 px-5 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-700">
-{{end}}
-
-{{define "modal-end"}}
-            </div>
-        </form>
-    </div>
-</div>
-{{end}}
-
-{{/* a field label: dict "For" "Text" "Required" */}}
-{{define "field-label"}}
-<div class="flex min-h-5 items-center justify-between gap-2">
-    <label class="block font-medium text-sm text-gray-900 dark:text-gray-100" for="{{.For}}">{{.Text}}{{if .Required}}<span class="ml-0.5 text-red-500" aria-hidden="true">*</span>{{end}}</label>
-</div>
-{{end}}
-
-{{/* product colours: the swatch picker of the product dialog binds form.color */}}
-{{define "color-picker"}}
-<div class="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Farbe">
-    {{- range .}}
-    <button type="button" role="radio" data-color="{{.}}" class="pb-swatch" :aria-checked="(form.color === '{{.}}').toString()"
-        x-on:click="form.color = '{{.}}'; dirty = true" aria-label="{{colorLabel .}}" data-tip="{{colorLabel .}}"></button>
-    {{- end}}
-</div>
-{{end}}
-
-{{define "btn-danger"}}items-center justify-center gap-1.5 rounded-lg font-DINPro-bold shadow-xs transition-colors focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-800 inline-flex px-4 py-2 text-sm bg-white text-red-600 border border-gray-300 hover:bg-red-50 focus:ring-red-500 dark:bg-gray-700 dark:text-red-400 dark:border-gray-600 dark:hover:bg-gray-600{{end}}
-
-{{/* the field error of a dialog: dialog.errors[key] */}}
-{{/* The other version of a card field that was changed elsewhere while the dialog was open (board.js conflictOf). */}}
-{{define "dlg-conflict"}}
-<div x-show="conflictOf('{{.}}')" x-cloak data-conflict="{{.}}"
-    class="mt-1.5 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-100">
-    <span class="min-w-0 flex-1"><span class="font-medium">Inzwischen geändert:</span> <span class="whitespace-pre-line wrap-anywhere" x-text="conflictText('{{.}}')"></span></span>
-    <button type="button" x-on:click="takeTheirs('{{.}}')" class="shrink-0 font-medium text-amber-800 underline hover:no-underline dark:text-amber-200">Übernehmen</button>
-</div>
-{{end}}
-
-{{define "dlg-err"}}
-<p x-show="dialog.errors['{{.}}']" x-cloak role="status" aria-live="polite" class="flex items-start gap-1.5 text-xs text-red-600 dark:text-red-400 mt-1.5">
-    <svg class="mt-0.5 h-3.5 w-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-        <path fill-rule="evenodd" d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zm-9-4a1 1 0 012 0v5a1 1 0 01-2 0V6zm1 9a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" clip-rule="evenodd" />
-    </svg>
-    <span class="flex flex-col gap-0.5"><span x-text="dialog.errors['{{.}}']"></span></span>
-</p>
-{{end}}
-
-{{/* Tabs of the settings, links; the argument is the active one: columns or update. */}}
-{{define "settings-tabs"}}
-{{- $base := "flex min-h-9 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-cerulean-500 max-sm:min-h-11 sm:flex-none sm:px-4" -}}
-{{- $on := "bg-white font-DINPro-bold text-gray-900 shadow-xs dark:bg-gray-700 dark:text-white" -}}
-{{- $off := "text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white" -}}
-<div class="mx-3 mt-2">
-    <div class="max-w-full overflow-x-auto">
-        <nav aria-label="Bereiche der Einstellungen" class="inline-flex min-w-full gap-1 rounded-lg bg-gray-100 p-1 sm:min-w-0 dark:bg-gray-900/60">
-            <a href="/settings" class="{{$base}} {{if eq . "columns"}}{{$on}}{{else}}{{$off}}{{end}}"{{if eq . "columns"}} aria-current="page"{{end}}>
-                {{icon "board" "h-4 w-4" ""}}Spalten
-            </a>
-            <a href="/settings/update" class="{{$base}} {{if eq . "update"}}{{$on}}{{else}}{{$off}}{{end}}"{{if eq . "update"}} aria-current="page"{{end}}>
-                {{icon "download" "h-4 w-4" ""}}Aktualisierung
-            </a>
-        </nav>
-    </div>
-</div>
-{{end}}
+{{/* the colour of a product: a small dot (planboard.css), the name stands beside it */}}
+{{define "dot"}}<span class="pb-dot" data-color="{{.}}" aria-hidden="true"></span>{{end}}

@@ -1,274 +1,106 @@
-{{/* The board: columns with cards, filters by product, kind and text; drag and drop, card dialog.
-   Behaviour: Alpine "board" in static/planboard.js. */}}
+{{/* The board: columns with cards, filters by product, kind and text (also in the address),
+   drag and drop, Shift + arrow on a card, the card dialog. planboard.js draws the columns and
+   cards from the JSON below and keeps them current. */}}
 {{define "content"}}
-<div data-page x-data="board" x-on:pk95-close="closeDialog()" class="flex min-w-0 flex-col">
-    <script type="application/json" id="pb-data">{{.Data}}</script>
-
-    {{template "header-start" (dict "Title" "Board" "Sub" "Features, Verbesserungen und Aufgaben deiner Produkte – von der Idee bis fertig.")}}
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-            <button type="button" class="{{template "btn-blue"}}" x-on:click="newCard()" data-new-card>
-                {{icon "plus" "h-4 w-4" ""}}
-                Karte hinzufügen
-            </button>
-        </div>
+<div class="pk-stack" data-page data-board-page>
+    <script type="application/json" id="pb-data">{{.Data.Board}}</script>
+    <div class="pk-pagehead">
+        <div><h1>Board</h1><p>Features, Verbesserungen und Aufgaben deiner Produkte, von der Idee bis fertig.</p></div>
+        <div class="pk-actions"><button type="button" class="pk-btn" data-new-card>{{icon "plus"}} Karte hinzufügen</button></div>
     </div>
 
-    {{/* filters */}}
-    <div class="mx-3 mt-2 mb-3 flex flex-wrap items-center gap-2">
-        <div class="flex flex-wrap gap-1" role="group" aria-label="Produkt" data-segments="chips">
-            <button type="button" x-on:click="setProduct('all')" :aria-pressed="(filter.product === 'all').toString()"
-                :class="chip(filter.product === 'all')">Alle</button>
-            <template x-for="p in activeProducts()" :key="p.id">
-                <button type="button" x-on:click="setProduct(String(p.id))" :aria-pressed="(filter.product === String(p.id)).toString()"
-                    :class="chip(filter.product === String(p.id))" :data-color="p.color" data-product-chip>
-                    <span class="pb-dot" aria-hidden="true"></span><span x-text="p.name"></span>
-                </button>
-            </template>
-            <button type="button" x-show="cards.some(c => !c.product_id)" x-on:click="setProduct('none')"
-                :aria-pressed="(filter.product === 'none').toString()" :class="chip(filter.product === 'none')">Ohne Produkt</button>
-        </div>
-        <div class="pb-filter-tools flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <label class="sr-only" for="filter-kind">Art</label>
-            <select id="filter-kind" x-model="filter.kind" class="pb-select">
-                <option value="">Alle Arten</option>
-                <option value="feature">Features</option>
-                <option value="improvement">Verbesserungen</option>
-                <option value="bug">Fehler</option>
-                <option value="task">Aufgaben</option>
-            </select>
-            <div class="relative min-w-0 flex-1 sm:flex-none">
-                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-gray-400">{{icon "search" "h-4 w-4" ""}}</span>
-                <label class="sr-only" for="filter-q">Suchen</label>
-                <input id="filter-q" type="search" x-model.debounce.150ms="filter.q" placeholder="Suchen …" autocomplete="off"
-                    class="pb-search {{template "input"}}">
-            </div>
-        </div>
+    <div class="pk-filters pb-filters" data-filters>
+        <select class="pk-input" aria-label="Produkt" data-filter-product><option value="all">Alle Produkte</option><option value="none">Ohne Produkt</option></select>
+        <select class="pk-input" aria-label="Art" data-filter-kind>
+            <option value="">Alle Arten</option><option value="feature">Feature</option><option value="improvement">Verbesserung</option><option value="bug">Fehler</option><option value="task">Aufgabe</option>
+        </select>
+        <label class="pk-search">{{icon "search"}}<span class="pk-sr">Karten suchen</span><input class="pk-input" type="search" placeholder="Titel, Beschreibung, Label" data-filter-q></label>
     </div>
 
-    <div x-show="!cards.length" x-cloak class="flex flex-wrap items-center justify-between gap-3 p-4 shadow-xs transition rounded-xl border border-cerulean-200 bg-cerulean-50 dark:bg-cerulean-900/10 dark:border-cerulean-800 mx-3 mb-3" data-empty-hint>
-        <div class="min-w-0 flex-1">
-            <div class="font-DINPro-bold text-cerulean-900 dark:text-cerulean-200">Das Board ist noch leer</div>
-            <div class="text-sm text-cerulean-700 dark:text-cerulean-400">Lege unter Produkte an, was du planst, und sammle dann hier Features, Verbesserungen und Fehler als Karten.</div>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-            <a href="/products" class="{{template "btn-gray-sm"}}">Produkte</a>
-        </div>
+    <div class="pb-board" data-board role="region" aria-label="Board">
+        <div class="pk-actions" role="status" data-board-loading><span class="pk-spinner"></span> Board wird geladen</div>
     </div>
+    <p class="pk-help pb-hint">Karten ziehen, um sie zu verschieben. Mit der Tastatur: Karte fokussieren, Umschalt + Pfeil links oder rechts. Auf dem Handy über „Spalte“ im Dialog der Karte.</p>
 
-    {{/* the board */}}
-    <div class="pb-board" data-board>
-        <template x-for="col in columns" :key="col.id">
-            <section class="pb-col" :class="{ 'pb-col-over': drag && drag.col === col.id }" :aria-label="col.name" data-column :data-column-id="col.id">
-                <header class="flex items-center gap-2 px-3 pt-3 pb-2">
-                    <span x-show="col.done" class="text-green-600 dark:text-green-400" data-tip="Karten hier gelten als fertig">{{icon "check-circle" "h-4 w-4" "2"}}</span>
-                    <h2 class="min-w-0 truncate font-DINPro-bold text-sm text-gray-900 dark:text-gray-100" x-text="col.name"></h2>
-                    <span class="pb-count" :class="wipState(col)" x-text="countLabel(col)" :data-tip="wipTip(col)" data-count></span>
-                    <button type="button" class="pb-icon-btn ml-auto" x-on:click="startQuick(col)" :aria-label="'Karte in ' + col.name + ' hinzufügen'" data-tip="Karte hinzufügen">
-                        {{icon "plus" "h-4 w-4" "2"}}
-                    </button>
-                </header>
-
-                <div class="pb-list" x-on:dragover.prevent="dragOver($event, col)" x-on:drop.prevent="drop(col)" x-on:dragleave="dragLeave($event, col)" data-list>
-                    {{/* quick add at the top */}}
-                    <template x-if="quick.col === col.id">
-                        <form class="mb-2" x-on:submit.prevent="saveQuick(col)" data-quick>
-                            <label class="sr-only" :for="'quick-' + col.id">Titel der neuen Karte</label>
-                            <textarea :id="'quick-' + col.id" x-model="quick.title" rows="2" maxlength="200" placeholder="Titel der Karte …"
-                                x-init="$nextTick(() => $el.focus())"
-                                x-on:keydown.enter.prevent="saveQuick(col)" x-on:keydown.escape.prevent.stop="quick.col = null"
-                                class="block w-full resize-y rounded-lg border-gray-300 text-sm shadow-xs focus:border-cerulean-500 focus:ring-cerulean-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"></textarea>
-                            <div class="mt-1.5 flex items-center gap-2">
-                                <button type="submit" class="{{template "btn-blue-sm-link"}}" :disabled="busy">Anlegen</button>
-                                <button type="button" class="{{template "btn-gray-sm"}}" x-on:click="quick.col = null">Abbrechen</button>
-                                <span class="ml-auto text-xs text-gray-500 dark:text-gray-400" x-show="productName(quickProduct())" x-text="productName(quickProduct())"></span>
-                            </div>
-                        </form>
-                    </template>
-
-                    <template x-for="(card, i) in visible(col.id)" :key="card.id">
-                        <div>
-                            <div x-show="placeholderAt(col.id, i)" class="pb-placeholder" aria-hidden="true"></div>
-                            <article class="pb-card" :data-color="productColor(card)" draggable="true" tabindex="0" role="button"
-                                :aria-label="card.title + ', ' + kindLabel(card.kind)" data-card :data-card-id="card.id"
-                                :class="{ 'pb-dragging': drag && drag.id === card.id, 'pb-card-done': col.done }"
-                                x-on:dragstart="dragStart($event, card)" x-on:dragend="dragEnd()"
-                                x-on:click="openCard(card)" x-on:keydown.enter.prevent="openCard(card)"
-                                x-on:keydown.shift.arrow-right.prevent="shift(card, 1)" x-on:keydown.shift.arrow-left.prevent="shift(card, -1)">
-                                <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                                    <span x-show="card.kind === 'feature'" class="text-cerulean-600 dark:text-cerulean-400">{{icon "sparkles" "h-3.5 w-3.5" "2"}}</span>
-                                    <span x-show="card.kind === 'improvement'" class="text-green-600 dark:text-green-400">{{icon "trending" "h-3.5 w-3.5" "2"}}</span>
-                                    <span x-show="card.kind === 'bug'" class="text-red-600 dark:text-red-400">{{icon "bug" "h-3.5 w-3.5" "2"}}</span>
-                                    <span x-show="card.kind === 'task'" class="text-gray-500 dark:text-gray-400">{{icon "check-circle" "h-3.5 w-3.5" "2"}}</span>
-                                    <span x-text="kindLabel(card.kind)"></span>
-                                    <template x-if="product(card)">
-                                        <span class="pb-chip ml-auto" x-text="product(card).name"></span>
-                                    </template>
-                                </div>
-                                <div class="mt-1 text-sm font-medium leading-snug text-gray-900 wrap-anywhere dark:text-gray-100" x-text="card.title"></div>
-                                <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs" x-show="hasMeta(card, col)">
-                                    <span x-show="card.priority !== 'normal'" class="pb-prio" :data-priority="card.priority" x-text="priorityLabel(card.priority)"></span>
-                                    <span x-show="card.due" class="inline-flex items-center gap-1" :class="dueClass(card, col)" :data-tip="dueTip(card, col)">
-                                        {{icon "calendar" "h-3.5 w-3.5" ""}}<span x-text="dueLabel(card)"></span>
-                                    </span>
-                                    <span x-show="card.checklist.length" class="inline-flex items-center gap-1" :class="checkDone(card) ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'" data-tip="Checkliste">
-                                        {{icon "list" "h-3.5 w-3.5" ""}}<span x-text="checkLabel(card)"></span>
-                                    </span>
-                                    <span x-show="card.release" class="inline-flex items-center gap-1 text-gray-500 dark:text-gray-400" data-tip="Release">
-                                        {{icon "rocket" "h-3.5 w-3.5" ""}}<span x-text="card.release"></span>
-                                    </span>
-                                    <span x-show="card.description" class="text-gray-400 dark:text-gray-500" data-tip="Hat eine Beschreibung">{{icon "chat" "h-3.5 w-3.5" ""}}</span>
-                                    <template x-for="l in card.labels" :key="l">
-                                        <span class="pb-label" x-text="l"></span>
-                                    </template>
-                                </div>
-                            </article>
+    <dialog class="pk-dialog pk-dialog--wide" id="card-dialog" aria-labelledby="card-dialog-title" data-card-dialog>
+        <div class="pk-dialog__head">
+            <h2 class="pk-dialog__title" id="card-dialog-title" data-card-dialog-title>Karte bearbeiten</h2>
+            <button type="button" class="pk-iconbtn" data-pk-close aria-label="Schließen">{{icon "x"}}</button>
+        </div>
+        <form data-card-form novalidate>
+            <div class="pk-dialog__body pk-stack">
+                <div class="pk-note pk-note--yellow" role="alert" data-conflict-note hidden><div><b>Die Karte wurde inzwischen an anderer Stelle geändert.</b>Deine Eingaben sind noch da. Bei den markierten Feldern steht die andere Fassung: übernehmen, oder mit „Speichern“ deine behalten.</div></div>
+                <div class="pk-form">
+                    <div class="pk-field pk-form__wide">
+                        <label class="pk-label pk-label--required" for="card-title">Titel</label>
+                        <input class="pk-input" id="card-title" name="title" type="text" maxlength="200" autocomplete="off" required>
+                        {{template "err" "title"}}{{template "conflict" "title"}}
+                    </div>
+                    <div class="pk-field">
+                        <label class="pk-label" for="card-product">Produkt</label>
+                        <select class="pk-input" id="card-product" name="product_id" data-card-products></select>
+                        {{template "err" "product_id"}}{{template "conflict" "product_id"}}
+                    </div>
+                    <div class="pk-field">
+                        <label class="pk-label" for="card-column">Spalte</label>
+                        <select class="pk-input" id="card-column" name="column_id" data-card-columns></select>
+                        {{template "err" "column_id"}}{{template "conflict" "column_id"}}
+                    </div>
+                    <div class="pk-field">
+                        <label class="pk-label" for="card-kind">Art</label>
+                        <select class="pk-input" id="card-kind" name="kind">
+                            <option value="feature">Feature</option><option value="improvement">Verbesserung</option><option value="bug">Fehler</option><option value="task">Aufgabe</option>
+                        </select>
+                        {{template "err" "kind"}}{{template "conflict" "kind"}}
+                    </div>
+                    <div class="pk-field">
+                        <label class="pk-label" for="card-priority">Priorität</label>
+                        <select class="pk-input" id="card-priority" name="priority">
+                            <option value="low">Niedrig</option><option value="normal">Normal</option><option value="high">Hoch</option><option value="critical">Kritisch</option>
+                        </select>
+                        {{template "err" "priority"}}{{template "conflict" "priority"}}
+                    </div>
+                    <div class="pk-field">
+                        <label class="pk-label" for="card-due">Fällig am</label>
+                        <input class="pk-input" id="card-due" name="due" type="date">
+                        {{template "err" "due"}}{{template "conflict" "due"}}
+                    </div>
+                    <div class="pk-field">
+                        <label class="pk-label" for="card-release">Release</label>
+                        <input class="pk-input pk-mono" id="card-release" name="release" type="text" maxlength="30" placeholder="z. B. 1.5" autocomplete="off" aria-describedby="card-release-help">
+                        <span class="pk-help" id="card-release-help">Version, in der das kommen soll.</span>
+                        {{template "err" "release"}}{{template "conflict" "release"}}
+                    </div>
+                    <div class="pk-field pk-form__wide">
+                        <label class="pk-label" for="card-description">Beschreibung</label>
+                        <textarea class="pk-input" id="card-description" name="description" rows="5"></textarea>
+                        {{template "err" "description"}}{{template "conflict" "description"}}
+                    </div>
+                    <div class="pk-field pk-form__wide">
+                        <label class="pk-label" for="card-labels">Labels</label>
+                        <input class="pk-input" id="card-labels" name="labels" type="text" list="label-suggestions" autocomplete="off" placeholder="z. B. UI, Sicherheit" aria-describedby="card-labels-help">
+                        <datalist id="label-suggestions" data-label-suggestions></datalist>
+                        <span class="pk-help" id="card-labels-help">Mit Komma trennen.</span>
+                        {{template "err" "labels"}}{{template "conflict" "labels"}}
+                    </div>
+                    <fieldset class="pk-group pk-form__wide" data-checklist>
+                        <legend>Checkliste <span class="pk-muted" data-checklist-count></span></legend>
+                        <ul class="pb-checklist" data-checklist-items></ul>
+                        <div class="pk-inputrow">
+                            <div><label class="pk-sr" for="card-new-item">Neuer Punkt</label><input class="pk-input" id="card-new-item" type="text" maxlength="200" placeholder="Neuer Punkt" autocomplete="off" data-new-item></div>
+                            <button type="button" class="pk-btn pk-btn--plain" data-add-item>{{icon "plus"}} Hinzufügen</button>
                         </div>
-                    </template>
-                    <div x-show="placeholderAt(col.id, visible(col.id).length)" class="pb-placeholder" aria-hidden="true"></div>
-
-                    <button type="button" x-show="quick.col !== col.id" x-on:click="startQuick(col)" class="pb-add">
-                        {{icon "plus" "h-4 w-4" ""}} Karte
-                    </button>
+                        {{template "err" "checklist"}}{{template "conflict" "checklist"}}
+                    </fieldset>
                 </div>
-            </section>
-        </template>
-    </div>
-    <p class="mx-3 mt-1 hidden text-xs text-gray-500 lg:block dark:text-gray-400">Karten ziehen, um sie zu verschieben. Mit der Tastatur: Karte fokussieren, Umschalt + Pfeil links/rechts.</p>
-
-    {{/* card dialog */}}
-    <template x-if="dialog">
-        <div x-on:submit.prevent="saveCard()">
-        {{template "modal-start" (dict "Id" "card-dialog" "Title" "dialog.id ? 'Karte bearbeiten' : 'Karte anlegen'" "Wide" true)}}
-            <div class="grid gap-5 sm:grid-cols-2" data-card-form>
-                <p x-show="hasConflicts()" x-cloak role="alert" data-conflict-note
-                    class="sm:col-span-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-100">
-                    Die Karte wurde inzwischen an anderer Stelle geändert. Deine Eingaben sind noch da. Bei den markierten Feldern steht die andere Fassung: übernehmen, oder mit „Speichern“ deine behalten.
-                </p>
-                <div class="flex min-w-0 flex-col sm:col-span-2">
-                    {{template "field-label" (dict "For" "card-title" "Text" "Titel" "Required" true)}}
-                    <input id="card-title" type="text" x-model="dialog.form.title" maxlength="200" autocomplete="off"
-                        class="{{template "input"}} mt-1.5 block w-full" :class="dialog.errors.title && 'border-red-500'" :aria-invalid="(!!dialog.errors.title).toString()">
-                    {{template "dlg-err" "title"}}
-                    {{template "dlg-conflict" "title"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col">
-                    {{template "field-label" (dict "For" "card-product" "Text" "Produkt")}}
-                    <select id="card-product" x-model.number="dialog.form.product_id" class="{{template "select"}} mt-1.5">
-                        <option value="0">Ohne Produkt</option>
-                        <template x-for="p in products" :key="p.id">
-                            <option :value="p.id" x-text="p.name + (p.archived ? ' (archiviert)' : '')" :selected="p.id === dialog.form.product_id"></option>
-                        </template>
-                    </select>
-                    {{template "dlg-err" "product_id"}}
-                    {{template "dlg-conflict" "product_id"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col">
-                    {{template "field-label" (dict "For" "card-column" "Text" "Spalte")}}
-                    <select id="card-column" x-model.number="dialog.form.column_id" class="{{template "select"}} mt-1.5">
-                        <template x-for="c in columns" :key="c.id">
-                            <option :value="c.id" x-text="c.name" :selected="c.id === dialog.form.column_id"></option>
-                        </template>
-                    </select>
-                    {{template "dlg-err" "column_id"}}
-                    {{template "dlg-conflict" "column_id"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col">
-                    {{template "field-label" (dict "For" "card-kind" "Text" "Art")}}
-                    <select id="card-kind" x-model="dialog.form.kind" class="{{template "select"}} mt-1.5">
-                        <option value="feature">Feature</option>
-                        <option value="improvement">Verbesserung</option>
-                        <option value="bug">Fehler</option>
-                        <option value="task">Aufgabe</option>
-                    </select>
-                    {{template "dlg-conflict" "kind"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col">
-                    {{template "field-label" (dict "For" "card-priority" "Text" "Priorität")}}
-                    <select id="card-priority" x-model="dialog.form.priority" class="{{template "select"}} mt-1.5">
-                        <option value="low">Niedrig</option>
-                        <option value="normal">Normal</option>
-                        <option value="high">Hoch</option>
-                        <option value="critical">Kritisch</option>
-                    </select>
-                    {{template "dlg-conflict" "priority"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col">
-                    {{template "field-label" (dict "For" "card-due" "Text" "Fällig am")}}
-                    <input id="card-due" type="date" x-model="dialog.form.due" class="{{template "input"}} mt-1.5 block w-full">
-                    {{template "dlg-err" "due"}}
-                    {{template "dlg-conflict" "due"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col">
-                    {{template "field-label" (dict "For" "card-release" "Text" "Release")}}
-                    <input id="card-release" type="text" x-model="dialog.form.release" maxlength="30" placeholder="z. B. 1.5" autocomplete="off"
-                        class="{{template "input"}} mt-1.5 block w-full">
-                    <span class="{{template "hilfe"}}">Version, in der das kommen soll.</span>
-                    {{template "dlg-err" "release"}}
-                    {{template "dlg-conflict" "release"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col sm:col-span-2">
-                    {{template "field-label" (dict "For" "card-description" "Text" "Beschreibung")}}
-                    <textarea id="card-description" rows="5" x-model="dialog.form.description"
-                        class="{{template "input"}} mt-1.5 block w-full resize-y text-sm leading-relaxed"></textarea>
-                    {{template "dlg-err" "description"}}
-                    {{template "dlg-conflict" "description"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col sm:col-span-2">
-                    {{template "field-label" (dict "For" "card-labels" "Text" "Labels")}}
-                    <input id="card-labels" type="text" x-model="dialog.form.labels" list="label-suggestions" autocomplete="off" placeholder="z. B. UI, Sicherheit"
-                        class="{{template "input"}} mt-1.5 block w-full">
-                    <datalist id="label-suggestions">
-                        <template x-for="l in allLabels()" :key="l"><option :value="l"></option></template>
-                    </datalist>
-                    <span class="{{template "hilfe"}}">Mit Komma trennen.</span>
-                    {{template "dlg-err" "labels"}}
-                    {{template "dlg-conflict" "labels"}}
-                </div>
-
-                <div class="flex min-w-0 flex-col sm:col-span-2" data-checklist>
-                    <div class="flex min-h-5 items-center justify-between gap-2">
-                        <span class="{{template "label"}}">Checkliste</span>
-                        <span class="text-xs text-gray-500 dark:text-gray-400" x-show="dialog.form.checklist.length" x-text="checkLabel(dialog.form)"></span>
-                    </div>
-                    <ul class="mt-1.5 space-y-1" x-show="dialog.form.checklist.length">
-                        <template x-for="(item, n) in dialog.form.checklist" :key="n">
-                            <li class="group flex items-center gap-2 rounded-lg px-1 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                                <input type="checkbox" x-model="item.done" class="{{template "checkbox"}}" :aria-label="'Erledigt: ' + item.text">
-                                <input type="text" x-model="item.text" maxlength="200" class="pb-inline-input" :aria-label="'Punkt ' + (n + 1)">
-                                <button type="button" class="pb-icon-btn" x-on:click="dialog.form.checklist.splice(n, 1); dirty = true" aria-label="Punkt entfernen" data-tip="Entfernen">
-                                    {{icon "x" "h-4 w-4" ""}}
-                                </button>
-                            </li>
-                        </template>
-                    </ul>
-                    <div class="mt-1.5 flex items-center gap-2">
-                        <label class="sr-only" for="card-new-item">Neuer Punkt</label>
-                        <input id="card-new-item" type="text" x-model="dialog.newItem" maxlength="200" placeholder="Neuer Punkt …" autocomplete="off"
-                            x-on:keydown.enter.prevent="addItem()" class="{{template "input"}} block w-full py-1.5 text-sm">
-                        <button type="button" class="{{template "btn-gray-feld"}}" x-on:click="addItem()">Hinzufügen</button>
-                    </div>
-                    {{template "dlg-err" "checklist"}}
-                    {{template "dlg-conflict" "checklist"}}
-                </div>
-
-                <p class="text-xs text-gray-500 sm:col-span-2 dark:text-gray-400" x-show="dialog.id" x-text="stamps()"></p>
+                <p class="pk-small pk-muted" data-card-stamps hidden></p>
             </div>
-        {{template "modal-footer"}}
-                <button type="button" x-show="dialog.id" x-on:click="deleteCard()" class="{{template "btn-danger"}} mr-auto max-sm:min-h-11" data-delete-card>
-                    {{icon "trash" "h-4 w-4" ""}} Löschen
-                </button>
-                <button type="button" class="{{template "btn-gray"}} max-sm:min-h-11" x-on:click="requestClose()">Abbrechen</button>
-                <button type="submit" class="{{template "btn-blue"}} max-sm:min-h-11" :disabled="busy">Speichern</button>
-        {{template "modal-end"}}
-        </div>
-    </template>
+            <div class="pk-dialog__foot">
+                <button type="button" class="pk-btn pk-btn--red pb-foot-start" data-delete-card hidden>{{icon "trash"}} Löschen</button>
+                <button type="button" class="pk-btn pk-btn--plain" data-pk-close>Abbrechen</button>
+                <button type="submit" class="pk-btn" data-save-card>Speichern</button>
+            </div>
+        </form>
+    </dialog>
 </div>
 {{end}}

@@ -1,91 +1,120 @@
-{{/* Columns of the board: order, name, WIP limit, done flag. Alpine "columns". */}}
+{{/* Einstellungen: the tabs "Spalten" (/settings: order, name, WIP limit, done flag) and
+   "Aktualisierung" (/settings/update: new versions of PlanBoard itself, absent under Core).
+   Actions in planboard.js (columns, update). */}}
 {{define "content"}}
-<div data-page x-data="columns" x-on:pk95-close="dialog = null">
-    <script type="application/json" id="pb-data">{{.Data}}</script>
-
-    {{template "header-start" (dict "Title" "Einstellungen" "Sub" "Die Spalten deines Boards von links nach rechts. Karten in einer Fertig-Spalte zählen als erledigt.")}}
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-            <button type="button" class="{{template "btn-blue"}}" x-on:click="open()" data-new-column>
-                {{icon "plus" "h-4 w-4" ""}}
-                Spalte hinzufügen
-            </button>
-        </div>
-    </div>
-    {{template "settings-tabs" "columns"}}
-
-    <div class="rounded-xl border border-gray-200 bg-white shadow-xs dark:border-gray-700 dark:bg-gray-800 relative m-3 overflow-x-auto">
-        <table class="w-full text-left text-sm text-gray-900 dark:text-gray-100" data-columns>
-            <thead class="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                <tr>
-                    <th class="px-4 py-3"><span class="sr-only">Reihenfolge</span></th>
-                    <th class="px-4 py-3">Name</th>
-                    <th class="px-4 py-3">Karten</th>
-                    <th class="hidden px-4 py-3 sm:table-cell">WIP-Limit</th>
-                    <th class="px-4 py-3 text-right"><span class="sr-only">Aktionen</span></th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-                <template x-for="(c, i) in list" :key="c.id">
-                    <tr data-column-row>
-                        <td class="px-2 py-2 align-middle">
-                            <div class="flex items-center">
-                                <button type="button" class="pb-icon-btn" :disabled="i === 0 || busy" x-on:click="move(i, -1)" :aria-label="c.name + ' nach links'" data-tip="Nach links">{{icon "arrow-left" "h-4 w-4" ""}}</button>
-                                <button type="button" class="pb-icon-btn" :disabled="i === list.length - 1 || busy" x-on:click="move(i, 1)" :aria-label="c.name + ' nach rechts'" data-tip="Nach rechts">{{icon "arrow-right" "h-4 w-4" ""}}</button>
-                            </div>
-                        </td>
-                        <td class="px-4 py-2.5 align-middle">
-                            <span class="font-medium" x-text="c.name"></span>
-                            <span x-show="c.done" class="ml-2 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
-                                <span class="h-1.5 w-1.5 rounded-full bg-green-500" aria-hidden="true"></span>Fertig
-                            </span>
-                        </td>
-                        <td class="px-4 py-2.5 align-middle" x-text="count(c)"></td>
-                        <td class="hidden px-4 py-2.5 align-middle sm:table-cell" x-text="c.wip_limit ? c.wip_limit : '–'"></td>
-                        <td class="px-4 py-2.5 text-right align-middle whitespace-nowrap">
-                            <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-cerulean-700 dark:text-gray-400 dark:hover:bg-gray-700"
-                                x-on:click="open(c)" :aria-label="c.name + ' bearbeiten'" data-tip="Bearbeiten">{{icon "pencil" "h-4 w-4" ""}}</button>
-                            <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-red-600 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700"
-                                x-on:click="remove(c)" :disabled="count(c) > 0 || list.length === 1" :aria-label="c.name + ' löschen'"
-                                :data-tip="count(c) > 0 ? 'Erst die Karten verschieben' : 'Löschen'">{{icon "trash" "h-4 w-4" ""}}</button>
-                        </td>
-                    </tr>
-                </template>
-            </tbody>
-        </table>
+{{- $d := .Data}}
+{{- $tab := .Tab}}{{if not $d.Update}}{{$tab = "columns"}}{{end}}
+<div class="pk-stack" data-page>
+    <div class="pk-pagehead">
+        <div><h1>Einstellungen</h1><p>Die Spalten deines Boards und neue Versionen von PK95 PlanBoard.</p></div>
+        <div class="pk-actions"><button type="button" class="pk-btn" data-new-column{{if eq $tab "update"}} hidden{{end}}>{{icon "plus"}} Spalte hinzufügen</button></div>
     </div>
 
-    <template x-if="dialog">
-        <div x-on:submit.prevent="save()">
-        {{template "modal-start" (dict "Id" "column-dialog" "Title" "dialog.id ? 'Spalte bearbeiten' : 'Spalte hinzufügen'")}}
-            <div class="grid gap-5 sm:grid-cols-2" data-column-form>
-                <div class="flex min-w-0 flex-col sm:col-span-2">
-                    {{template "field-label" (dict "For" "column-name" "Text" "Name" "Required" true)}}
-                    <input id="column-name" type="text" x-model="form.name" maxlength="40" autocomplete="off" placeholder="z. B. Review"
-                        class="{{template "input"}} mt-1.5 block w-full" :class="dialog.errors.name && 'border-red-500'">
-                    {{template "dlg-err" "name"}}
-                </div>
-                <div class="flex min-w-0 flex-col">
-                    {{template "field-label" (dict "For" "column-wip" "Text" "WIP-Limit")}}
-                    <input id="column-wip" type="number" min="0" max="99" x-model.number="form.wip_limit"
-                        class="{{template "input"}} mt-1.5 block w-full">
-                    <span class="{{template "hilfe"}}">Höchstens so viele Karten gleichzeitig; 0 = kein Limit.</span>
-                    {{template "dlg-err" "wip_limit"}}
-                </div>
-                <div class="sm:col-span-2">
-                    <label class="mt-1 inline-flex items-start gap-2">
-                        <input type="checkbox" x-model="form.done" class="{{template "checkbox"}}">
-                        <span class="text-sm text-gray-700 dark:text-gray-300">
-                            Fertig-Spalte
-                            <span class="block text-xs text-gray-500 dark:text-gray-400">Karten hier zählen als erledigt (Fortschritt der Produkte, keine Fälligkeits-Warnung).</span>
-                        </span>
-                    </label>
-                </div>
+    <div class="pk-tabs" role="tablist" aria-label="Einstellungen" data-settings-tabs>
+        <button type="button" role="tab" id="tab-columns" aria-controls="panel-columns" aria-selected="{{if eq $tab "columns"}}true{{else}}false{{end}}"{{if ne $tab "columns"}} tabindex="-1"{{end}} data-path="/settings">Spalten</button>
+        {{- if $d.Update}}
+        <button type="button" role="tab" id="tab-update" aria-controls="panel-update" aria-selected="{{if eq $tab "update"}}true{{else}}false{{end}}"{{if ne $tab "update"}} tabindex="-1"{{end}} data-path="/settings/update">Aktualisierung</button>
+        {{- end}}
+    </div>
+
+    <div role="tabpanel" id="panel-columns" aria-labelledby="tab-columns"{{if ne $tab "columns"}} hidden{{end}}>
+        <section class="pk-panel pk-panel--flush pb-narrow">
+            <div class="pk-panel__head"><h2 class="pk-panel__title">Spalten</h2><p class="pk-muted pk-small">Von links nach rechts. Karten in einer Fertig-Spalte zählen als erledigt.</p></div>
+            <div class="pk-tablewrap">
+                <table class="pk-table pk-table--stack" id="columns" data-columns>
+                    <thead><tr>
+                        <th>Name</th>
+                        <th class="pk-table__num">Karten</th>
+                        <th class="pk-table__num">WIP-Limit</th>
+                        <th><span class="pk-sr">Aktionen</span></th>
+                    </tr></thead>
+                    <tbody>
+                        {{- $n := len $d.Columns}}
+                        {{- range $i, $c := $d.Columns}}
+                        <tr data-column="{{$c.ID}}">
+                            <td><span class="pb-name"><span class="pk-muted pk-mono">{{add1 $i}}.</span><b class="pk-break">{{$c.Name}}</b>{{if $c.Done}}<span class="pk-tag">{{icon "check"}} Fertig</span>{{end}}</span></td>
+                            <td data-label="Karten" class="pk-table__num">{{$c.Cards}}</td>
+                            <td data-label="WIP-Limit" class="pk-table__num">{{if $c.WIPLimit}}{{$c.WIPLimit}}{{else}}<span class="pk-muted">–</span>{{end}}</td>
+                            <td class="pk-table__act">
+                                <button type="button" class="pk-iconbtn" aria-label="{{$c.Name}} nach links" data-pk-tip="Nach links" data-move-column="{{$i}}" data-step="-1"{{if eq $i 0}} disabled{{end}}>{{icon "chevron-up"}}</button>
+                                <button type="button" class="pk-iconbtn" aria-label="{{$c.Name}} nach rechts" data-pk-tip="Nach rechts" data-move-column="{{$i}}" data-step="1"{{if last $i $n}} disabled{{end}}>{{icon "chevron-down"}}</button>
+                                <button type="button" class="pk-iconbtn" aria-label="{{$c.Name}} bearbeiten" data-pk-tip="Bearbeiten" data-edit-column="{{$c.ID}}" data-name="{{$c.Name}}" data-wip="{{$c.WIPLimit}}" data-done="{{$c.Done}}">{{icon "pencil"}}</button>
+                                {{- if or $c.Cards (eq $n 1)}}
+                                <button type="button" class="pk-iconbtn pk-iconbtn--red" aria-label="{{$c.Name}} löschen" data-pk-tip="{{if $c.Cards}}Erst die Karten verschieben{{else}}Die letzte Spalte bleibt{{end}}" disabled>{{icon "trash"}}</button>
+                                {{- else}}
+                                <button type="button" class="pk-iconbtn pk-iconbtn--red" aria-label="{{$c.Name}} löschen" data-pk-tip="Löschen" data-delete-column="{{$c.ID}}" data-name="{{$c.Name}}">{{icon "trash"}}</button>
+                                {{- end}}
+                            </td>
+                        </tr>
+                        {{- end}}
+                    </tbody>
+                </table>
             </div>
-        {{template "modal-footer"}}
-                <button type="button" class="{{template "btn-gray"}} max-sm:min-h-11" x-on:click="requestClose()">Abbrechen</button>
-                <button type="submit" class="{{template "btn-blue"}} max-sm:min-h-11" :disabled="busy">Speichern</button>
-        {{template "modal-end"}}
+        </section>
+    </div>
+
+    {{- if $d.Update}}
+    <div role="tabpanel" id="panel-update" aria-labelledby="tab-update"{{if ne $tab "update"}} hidden{{end}} data-update>
+        <script type="application/json" id="pb-update">{{$d.Update}}</script>
+        <div class="pk-stack pb-narrow">
+            <section class="pk-panel">
+                <div class="pk-panel__head"><h2 class="pk-panel__title">Aktualisierung</h2></div>
+                <div class="pk-stack">
+                    <dl class="pk-kv">
+                        <div><dt>Installiert</dt><dd>PK95 PlanBoard <span class="pk-mono" data-u="current"></span></dd></div>
+                        <div><dt>Neueste Version</dt><dd><span data-u="latest-line"></span></dd></div>
+                        <div><dt>Zuletzt nachgesehen</dt><dd><span data-u="checked"></span></dd></div>
+                    </dl>
+                    <div class="pk-note pk-note--red" role="alert" data-u="error" hidden><div></div></div>
+                    <div class="pk-note" role="status" data-u="running" hidden><span class="pk-spinner"></span><div><b data-u="running-title"></b><span data-u="running-step"></span> Die Seite lädt danach von selbst neu.</div></div>
+                    <div class="pk-note pk-note--red" role="alert" data-u="failed" hidden><div><b data-u="failed-title"></b><span data-u="failed-text"></span></div></div>
+                    <div data-u="notes-box" hidden><h3 class="pk-panel__title" data-u="notes-title"></h3><p class="pb-notes" data-u="notes"></p></div>
+                    <div class="pk-stack" data-u="setup" hidden>
+                        <h3 class="pk-panel__title" data-u="setup-title"></h3>
+                        <p class="pk-help" data-u="setup-text"></p>
+                        <div class="pk-command"><pre data-u="setup-command"></pre><button type="button" class="pk-iconbtn" data-pk-copy data-pk-tip="Kopieren" aria-label="Befehl kopieren">{{icon "copy"}}</button></div>
+                    </div>
+                    <div class="pk-actions">
+                        <button type="button" class="pk-btn" data-update-install hidden>{{icon "download"}} <span data-u="install-label"></span></button>
+                        <button type="button" class="pk-btn pk-btn--plain" data-update-check>{{icon "refresh"}} Nach Updates suchen</button>
+                        <span class="pk-muted pk-small" data-u="reason" hidden></span>
+                    </div>
+                </div>
+            </section>
+            <section class="pk-panel" data-u="auto" hidden>
+                <div class="pk-panel__head"><h2 class="pk-panel__title">Automatisch</h2></div>
+                <div class="pk-setting"><span id="auto-check-label">Alle 12 Stunden nach neuen Versionen sehen<small>Übertragen wird nur die Versionsnummer, an GitHub.</small></span><button type="button" class="pk-switch" role="switch" aria-checked="false" aria-labelledby="auto-check-label" data-pk-remote data-auto-check></button></div>
+                <div class="pk-setting"><span id="auto-install-label">Neue Versionen automatisch installieren<small data-u="auto-install-help"></small></span><button type="button" class="pk-switch" role="switch" aria-checked="false" aria-labelledby="auto-install-label" data-pk-remote data-auto-install></button></div>
+            </section>
         </div>
-    </template>
+    </div>
+    {{- end}}
+
+    <dialog class="pk-dialog" id="column-dialog" aria-labelledby="column-dialog-title" data-column-dialog>
+        <div class="pk-dialog__head">
+            <h2 class="pk-dialog__title" id="column-dialog-title" data-column-dialog-title>Spalte hinzufügen</h2>
+            <button type="button" class="pk-iconbtn" data-pk-close aria-label="Schließen">{{icon "x"}}</button>
+        </div>
+        <form data-column-form novalidate>
+            <div class="pk-dialog__body pk-stack">
+                <div class="pk-field">
+                    <label class="pk-label pk-label--required" for="column-name">Name</label>
+                    <input class="pk-input" id="column-name" name="name" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Review" required>
+                    {{template "err" "name"}}
+                </div>
+                <div class="pk-field">
+                    <label class="pk-label" for="column-wip">WIP-Limit</label>
+                    <input class="pk-input" id="column-wip" name="wip_limit" type="number" min="0" max="99" value="0" aria-describedby="column-wip-help">
+                    <span class="pk-help" id="column-wip-help">Höchstens so viele Karten gleichzeitig, 0 = kein Limit. Das Board warnt nur, es sperrt nichts.</span>
+                    {{template "err" "wip_limit"}}
+                </div>
+                <label class="pk-check"><input type="checkbox" name="done" value="1"><span>Fertig-Spalte<small>Karten hier zählen als erledigt: Fortschritt der Produkte, keine Warnung zur Fälligkeit.</small></span></label>
+            </div>
+            <div class="pk-dialog__foot">
+                <button type="button" class="pk-btn pk-btn--plain" data-pk-close>Abbrechen</button>
+                <button type="submit" class="pk-btn">Speichern</button>
+            </div>
+        </form>
+    </dialog>
 </div>
 {{end}}

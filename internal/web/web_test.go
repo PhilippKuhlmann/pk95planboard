@@ -2,16 +2,20 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"pk95planboard/internal/api"
 	"pk95planboard/internal/store"
+	"pk95planboard/internal/update"
 )
 
 const testToken = "test-token-0123456789-0123456789-abcdef"
@@ -31,7 +35,8 @@ func app(t *testing.T, c Config) *Handler {
 		c.User = "admin"
 	}
 	c.DataDir = t.TempDir()
-	c.API = api.New(api.Deps{Token: testToken, Store: st, Session: c.Sessions})
+	c.API = api.New(api.Deps{Token: testToken, Store: st, Session: c.Sessions,
+		Update: update.New(update.Config{Version: "test", DataDir: t.TempDir(), Demo: true})})
 	h, err := New(c)
 	if err != nil {
 		t.Fatal(err)
@@ -201,5 +206,176 @@ func TestLoginLockoutBehindProxy(t *testing.T) {
 		if code := login(t, h, "127.0.0.1:4000", "203.0.113.8", "richtig", false).Code; code != c.other {
 			t.Errorf("proxies %q: the other visitor: %d, want %d", c.proxies, code, c.other)
 		}
+	}
+}
+
+// get fetches path with the session cookie (nil: none) and an Accept header.
+func get(t *testing.T, h http.Handler, path string, c *http.Cookie, accept string) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequest("GET", path, nil)
+	if c != nil {
+		r.AddCookie(c)
+	}
+	if accept != "" {
+		r.Header.Set("Accept", accept)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+// signedIn: the interface and a session cookie for it.
+func signedIn(t *testing.T, c Config) (*Handler, *http.Cookie) {
+	t.Helper()
+	if c.Password == "" {
+		c.Password = "richtig"
+	}
+	h := app(t, c)
+	return h, sessionOf(t, login(t, h, "192.0.2.1:5000", "", c.Password, false))
+}
+
+// Every page renders with its parts.
+func TestPages(t *testing.T) {
+	h, c := signedIn(t, Config{})
+	for path, want := range map[string]string{
+		"/": "data-board-page", "/products": "data-new-product", "/settings": "data-columns",
+		"/settings/update": `id="panel-update"`, "/account": "data-passkeys",
+	} {
+		w := get(t, h, path, c, "text/html")
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: %d, want 200 with %s", path, w.Code, want)
+		}
+	}
+	// /settings/update opens its tab
+	body := get(t, h, "/settings/update", c, "text/html").Body.String()
+	if !strings.Contains(body, `id="tab-update" aria-controls="panel-update" aria-selected="true"`) {
+		t.Error("/settings/update does not open the tab Aktualisierung")
+	}
+	if w := get(t, h, "/", nil, "text/html"); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/login" {
+		t.Errorf("without a session: %d %s", w.Code, w.Header().Get("Location"))
+	}
+}
+
+// Only PK95 Design: no file, class or script of the old kit, no Alpine, no colour as hex value.
+func TestDesignOnly(t *testing.T) {
+	for _, old := range []string{"ui/pk95.css", "ui/pk95.js", "ui/icons.json", "templates/update.html"} {
+		if _, err := files.Open(old); err == nil {
+			t.Errorf("%s of the old kit is still there", old)
+		}
+	}
+	for _, want := range []string{"ui/pk95-ui.js", "ui/components.css", "ui/tokens.css", "ui/fonts.css", "ui/icons.svg", "ui/theme.js", "ui/logos/planboard.svg",
+		"static/plans/planboard.svg", "static/plans/planboard-dark.svg"} {
+		if _, err := files.Open(want); err != nil {
+			t.Errorf("%s is missing", want)
+		}
+	}
+
+	h, c := signedIn(t, Config{})
+	pages := map[string]string{"/login": get(t, h, "/login", nil, "text/html").Body.String(),
+		"404": get(t, h, "/gibt-es-nicht", c, "text/html").Body.String()}
+	for _, p := range []string{"/", "/products", "/settings", "/settings/update", "/account"} {
+		pages[p] = get(t, h, p, c, "text/html").Body.String()
+	}
+
+	classes := regexp.MustCompile(`class="([^"]*)"`)
+	alpine := regexp.MustCompile(`\s(x-[a-z]+|:[a-z-]+|@[a-z]+)=|Alpine`)
+	hex := regexp.MustCompile(`#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?\b`)
+	for p, page := range pages {
+		for _, m := range classes.FindAllStringSubmatch(page, -1) {
+			for _, cl := range strings.Fields(m[1]) {
+				// pk-: the design's blocks; pb-: static/planboard.css; red: a red entry of pk-menu
+				if !strings.HasPrefix(cl, "pk-") && !strings.HasPrefix(cl, "pb-") && cl != "pk" && cl != "red" {
+					t.Errorf("%s: class %q is not from PK95 Design", p, cl)
+				}
+			}
+		}
+		if m := alpine.FindString(page); m != "" {
+			t.Errorf("%s: Alpine is back: %q", p, m)
+		}
+		if m := hex.FindString(page); m != "" {
+			t.Errorf("%s: a colour as hex value: %q", p, m)
+		}
+		if strings.Contains(page, ` style="`) {
+			t.Errorf("%s: a style attribute", p)
+		}
+		for _, old := range []string{"pk95.css", "pk95.js", "icons.json", "tailwind"} {
+			if strings.Contains(page, old) {
+				t.Errorf("%s still links %s", p, old)
+			}
+		}
+	}
+	for _, f := range []string{"static/planboard.css", "static/planboard.js", "static/menu.js"} {
+		b, _ := files.ReadFile(f)
+		if m := hex.FindString(string(b)); m != "" {
+			t.Errorf("%s: a colour as hex value: %q", f, m)
+		}
+		for _, old := range []string{"Alpine", "x-data", "pk95.api", "pk95.notice", "--color-"} {
+			if strings.Contains(string(b), old) {
+				t.Errorf("%s still uses %s", f, old)
+			}
+		}
+	}
+}
+
+// The error pages of the web interface are German pages in the design; /api keeps JSON.
+func TestErrorPages(t *testing.T) {
+	check := func(name string, w *httptest.ResponseRecorder, want int, text string) {
+		t.Helper()
+		body := w.Body.String()
+		if w.Code != want || !strings.Contains(body, fmt.Sprintf(`data-error-page="%d"`, want)) || !strings.Contains(body, text) ||
+			!strings.Contains(body, `class="pk-sheet"`) {
+			t.Errorf("%s: %d, want the page %d with %q:\n%.600s", name, w.Code, want, text, body)
+		}
+	}
+	h, c := signedIn(t, Config{})
+
+	// 404: a page that does not exist; /api and /mcp keep JSON
+	check("404", get(t, h, "/gibt-es-nicht", c, "text/html"), http.StatusNotFound, "Diese Seite gibt es nicht")
+	for _, p := range []string{"/api/gibt-es-nicht", "/mcp/gibt-es-nicht"} {
+		w := get(t, h, p, c, "text/html")
+		if strings.Contains(w.Body.String(), "data-error-page") {
+			t.Errorf("%s: an HTML error page instead of the API's answer", p)
+		}
+	}
+
+	// 419: a form that has run out (logout with an old token)
+	r := httptest.NewRequest("POST", "/logout", strings.NewReader("csrf_token=alt"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.AddCookie(c)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	check("419", w, 419, "Formular abgelaufen")
+
+	// 429: too many failed logins, the button counts down
+	for range loginFailures {
+		login(t, h, "198.51.100.9:5000", "", "falsch", false)
+	}
+	w = login(t, h, "198.51.100.9:5000", "", "falsch", false)
+	check("429", w, http.StatusTooManyRequests, "Zu viele Versuche")
+	if !strings.Contains(w.Body.String(), "data-pk-wait=") {
+		t.Error("429 without the countdown")
+	}
+
+	// 403 and 500: rendered the same way
+	for want, text := range map[int]string{http.StatusForbidden: "Kein Zugriff", http.StatusInternalServerError: "Da ist etwas schiefgelaufen"} {
+		rec := httptest.NewRecorder()
+		h.errorPage(rec, httptest.NewRequest("GET", "/", nil), want)
+		check(strconv.Itoa(want), rec, want, text)
+		if rec.Header().Get("Content-Type") != "text/html; charset=utf-8" || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%d: headers %v", want, rec.Header())
+		}
+	}
+}
+
+// The files of ui/ and static/: a week with the version, otherwise checked again by ETag.
+func TestAssetCache(t *testing.T) {
+	h := app(t, Config{Password: "richtig", Version: "9.9.9"})
+	w := get(t, h, "/ui/components.css?v=9.9.9", nil, "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") || w.Header().Get("ETag") == "" {
+		t.Errorf("with version: %d %v", w.Code, w.Header())
+	}
+	w = get(t, h, "/ui/fonts.css", nil, "")
+	if w.Header().Get("Cache-Control") != "no-cache" {
+		t.Errorf("without version: %v", w.Header())
 	}
 }
