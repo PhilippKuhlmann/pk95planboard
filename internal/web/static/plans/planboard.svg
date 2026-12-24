@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 580" width="760" height="580">
+<!-- planboard A: a board with four columns, a card moving to done, the release it goes into. Names are examples. -->
+<style>svg{--bg:#f1f6fc;--f:#e3eefa;--l:#9ec2e7;--m:#4d82cd;--t:#305392;--d:#3967b3;--p:#1f73d6;--hi:#1f73d6;--w:#b45f06;--g:#2f8a4e} text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+.l { stroke: var(--l); stroke-width: 1.7; fill: none; } .m { stroke: var(--m); stroke-width: 2; fill: none; }
+.s { fill: var(--f); } .o { fill: var(--bg); } .h { fill: var(--hi); } .wf { fill: var(--w); } .gf { fill: var(--g); }
+.w { stroke: var(--w); stroke-width: 1.8; fill: none; } .dash { stroke-dasharray: 7 5; }
+.t { font-size: 15px; font-weight: 500; fill: var(--t); } .d { font-size: 12.5px; fill: var(--d); } .wt { font-size: 12.5px; font-weight: 500; fill: var(--w); }
+.c { text-anchor: middle; } .e { text-anchor: end; }
+.p { stroke: var(--p); stroke-width: 3; stroke-linecap: round; fill: none; stroke-dasharray: 3 100; animation: run 6s linear infinite; }
+.k { fill: var(--p); animation: blink 4s ease-in-out infinite; }
+.move { animation: move 12s ease-in-out infinite; }
+.fill { transform-box: fill-box; transform-origin: left center; animation: fill 12s ease-in-out infinite; }
+.now { animation: now 24s linear infinite; }
+.tick { opacity: 0; animation: tick 12s ease-in-out infinite; }
+@keyframes run { from { stroke-dashoffset: 103; } to { stroke-dashoffset: 0; } }
+@keyframes blink { 50% { opacity: .25; } }
+@keyframes fill { 0%, 10% { transform: scaleX(.25); } 55%, 90% { transform: scaleX(1); } 100% { transform: scaleX(.25); } }
+@keyframes tick { 0%, 50% { opacity: 0; } 56%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .p, .k, .move, .fill, .now, .tick { animation: none; } .tick { opacity: 1; } }
+@keyframes move { 0%, 30% { transform: translate(0, 0); } 45%, 85% { transform: translate(190px, 0); } 100% { transform: translate(0, 0); } }</style>
+<rect x="6" y="40" width="178" height="500" class="l o"/>
+<text x="20" y="68" class="t">Ideen</text>
+<path d="M6 84 H184" class="l"/>
+<rect x="196" y="40" width="178" height="500" class="l o"/>
+<text x="210" y="68" class="t">Geplant</text>
+<path d="M196 84 H374" class="l"/>
+<rect x="386" y="40" width="178" height="500" class="l o"/>
+<text x="400" y="68" class="t">In Arbeit</text>
+<path d="M386 84 H564" class="l"/>
+<rect x="576" y="40" width="178" height="500" class="l o"/>
+<text x="590" y="68" class="t">Fertig</text>
+<path d="M576 84 H754" class="l"/>
+<rect x="508" y="52" width="46" height="22" class="w"/><text x="531" y="68" class="wt c">3/3</text>
+<rect x="16" y="98" width="158" height="54" class="l s"/><circle cx="30" cy="116" r="4.5" class="h"/><text x="42" y="120" class="t">Suche</text><text x="28" y="140" class="d">Feature</text>
+<rect x="16" y="166" width="158" height="54" class="l s"/><circle cx="30" cy="184" r="4.5" class="h"/><text x="42" y="188" class="t">Export</text><text x="28" y="208" class="d">Verbesserung</text>
+<rect x="16" y="234" width="158" height="54" class="l s"/><text x="28" y="256" class="t">Rechte</text><text x="28" y="276" class="d">Aufgabe</text>
+<rect x="206" y="98" width="158" height="54" class="l s"/><circle cx="220" cy="116" r="4.5" class="h"/><text x="232" y="120" class="t">Login</text><text x="218" y="140" class="d">Release 1.5</text>
+<rect x="206" y="166" width="158" height="54" class="l s"/><circle cx="220" cy="184" r="4.5" class="h"/><text x="232" y="188" class="t">Berichte</text><text x="218" y="208" class="d">Release 1.6</text>
+<rect x="396" y="98" width="158" height="54" class="l s"/><circle cx="410" cy="116" r="4.5" class="h"/><text x="422" y="120" class="t">Passkeys</text><text x="408" y="140" class="d">Feature</text>
+<rect x="396" y="234" width="158" height="54" class="l s"/><text x="408" y="256" class="t">Fehler 42</text><text x="408" y="276" class="d">Hoch</text>
+<g class="move">
+<rect x="396" y="166" width="158" height="54" class="m s"/><circle cx="410" cy="184" r="4.5" class="h"/><text x="422" y="188" class="t">Dashboard</text><text x="408" y="208" class="d"></text>
+<rect x="408" y="200" width="110" height="7" class="h"/>
+<text x="526" y="208" class="d">4/4</text>
+</g>
+<rect x="586" y="98" width="158" height="54" class="l s"/><circle cx="600" cy="116" r="4.5" class="h"/><text x="612" y="120" class="t">Startseite</text><text x="598" y="140" class="d">erledigt</text>
+<path d="M716 112 l6 6 l12 -12" class="m tick"/>
+<rect x="190" y="560" width="380" height="40" class="m s"/><text x="380" y="586" class="t c">Release 1.5</text>
+<path d="M95 540 V550 H380 V560" class="l"/>
+<path d="M95 540 V550 H380 V560" pathLength="100" class="p" style="animation-duration:4.7s;animation-delay:0s"/>
+<path d="M285 540 V550 H380 V560" class="l"/>
+<path d="M285 540 V550 H380 V560" pathLength="100" class="p" style="animation-duration:5.3s;animation-delay:-1.6s"/>
+<path d="M475 540 V550 H380 V560" class="l"/>
+<path d="M475 540 V550 H380 V560" pathLength="100" class="p" style="animation-duration:6.1s;animation-delay:-3.2s"/>
+<path d="M665 540 V550 H380 V560" class="l"/>
+<path d="M665 540 V550 H380 V560" pathLength="100" class="p" style="animation-duration:5.7s;animation-delay:-2.4s"/>
+</svg>

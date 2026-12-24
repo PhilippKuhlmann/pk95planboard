@@ -138,3 +138,18 @@ func TestAutoInstall(t *testing.T) {
 		t.Error("the same version was asked for again")
 	}
 }
+
+// A failed check shows a short sentence; the address and the Go error go to the log only.
+func TestCheckErrorIsShort(t *testing.T) {
+	release(t, "1.1.0")
+	srv := httptest.NewServer(http.NotFoundHandler())
+	addr := srv.URL
+	srv.Close() // nobody answers there now
+	selfupdate.Base = addr + "/ein/sehr/langer/pfad/zu/den/releases/von/pk95planboard"
+	var backups int
+	m := newManager(t, &backups)
+	info, _ := m.Check(context.Background())
+	if info.Error != "GitHub ist nicht erreichbar." {
+		t.Fatalf("error = %q", info.Error)
+	}
+}

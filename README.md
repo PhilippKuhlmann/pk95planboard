@@ -1,7 +1,7 @@
 # PK95 PlanBoard
 
 Kanban-Board für Features und Produkte – im Stil der übrigen PK95-Anwendungen
-(PK95 Core UI-Kit, hell/dunkel, Passkeys). Ein einzelnes Go-Binary, Daten in
+(PK95 Design, hell/dunkel, Passkeys). Ein einzelnes Go-Binary, Daten in
 SQLite, keine externen Dienste.
 
 ## Funktionen
