@@ -40,11 +40,11 @@
 <rect x="396" y="234" width="158" height="54" class="l s"/><text x="408" y="256" class="t">Fehler 42</text><text x="408" y="276" class="d">Hoch</text>
 <g class="move">
 <rect x="396" y="166" width="158" height="54" class="m s"/><circle cx="410" cy="184" r="4.5" class="h"/><text x="422" y="188" class="t">Dashboard</text><text x="408" y="208" class="d"></text>
-<rect x="408" y="200" width="110" height="7" class="l"/><rect x="408" y="200" width="110" height="7" class="h fill"/>
+<rect x="408" y="200" width="110" height="7" class="h"/>
 <text x="526" y="208" class="d">4/4</text>
 </g>
 <rect x="586" y="98" width="158" height="54" class="l s"/><circle cx="600" cy="116" r="4.5" class="h"/><text x="612" y="120" class="t">Startseite</text><text x="598" y="140" class="d">erledigt</text>
-<path d="M598 144 l6 6 l12 -12" class="m tick"/>
+<path d="M716 112 l6 6 l12 -12" class="m tick"/>
 <rect x="190" y="560" width="380" height="40" class="m s"/><text x="380" y="586" class="t c">Release 1.5</text>
 <path d="M95 540 V550 H380 V560" class="l"/>
 <path d="M95 540 V550 H380 V560" pathLength="100" class="p" style="animation-duration:4.7s;animation-delay:0s"/>

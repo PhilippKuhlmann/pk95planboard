@@ -85,3 +85,12 @@
 .pb-checklist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--pk-space-2); }
 .pb-checklist input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--pk-blue); }
 .pb-conflict { margin-top: var(--pk-space-1); }
+
+/* the reason of a failed update check may hold a long word: it breaks */
+[data-update] .pk-note > div, [data-update] [data-u="reason"] { min-width: 0; overflow-wrap: anywhere; }
+
+/* phones: "Löschen" on its own row, "Abbrechen" and "Speichern" together below it */
+@media (max-width: 480px) {
+  .pk-dialog__foot .pb-foot-start { flex-basis: 100%; margin-right: 0; }
+  .pk-dialog__foot .pb-foot-start + .pk-btn { margin-left: auto; }
+}

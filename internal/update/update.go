@@ -125,6 +125,17 @@ func (m *Manager) changeLocked(f func(*state)) error {
 }
 
 // sentence turns an error text into a sentence for the page.
+// shortError: what the page shows of a failed check, a short German sentence (the part before
+// the details, which name addresses and Go errors); the whole error goes to the log.
+func shortError(err error) string {
+	slog.Warn("update check", "error", err)
+	s := err.Error()
+	if i := strings.Index(s, ": "); i > 0 {
+		s = s[:i]
+	}
+	return sentence(s)
+}
+
 func sentence(s string) string {
 	if s == "" {
 		return ""
@@ -226,7 +237,7 @@ func (m *Manager) Check(ctx context.Context) (Info, error) {
 	serr := m.change(func(st *state) {
 		st.Checked, st.Error = m.now().Unix(), ""
 		if err != nil {
-			st.Error = sentence(err.Error())
+			st.Error = shortError(err)
 			return
 		}
 		notes := strings.TrimSpace(rel.Notes)

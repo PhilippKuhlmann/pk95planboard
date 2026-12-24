@@ -416,8 +416,8 @@
             const add = el('button', 'pk-iconbtn');
             add.type = 'button';
             add.dataset.newIn = String(col.id);
-            add.setAttribute('aria-label', 'Karte in ' + col.name + ' anlegen');
-            add.dataset.pkTip = 'Karte anlegen';
+            add.setAttribute('aria-label', 'Karte in ' + col.name + ' hinzufügen');
+            add.dataset.pkTip = 'Karte hinzufügen';
             add.innerHTML = icon('plus');
             head.append(add);
             const list = el('div', 'pb-col__cards');
@@ -431,7 +431,7 @@
                 f.dataset.quickForm = String(col.id);
                 f.innerHTML = '<label class="pk-sr" for="pb-quick-' + col.id + '">Titel der neuen Karte</label>' +
                     '<input class="pk-input" id="pb-quick-' + col.id + '" type="text" maxlength="200" autocomplete="off" placeholder="Titel der neuen Karte" data-quick-input>' +
-                    '<div class="pk-actions"><button type="submit" class="pk-btn pk-btn--small">Anlegen</button><button type="button" class="pk-btn pk-btn--plain pk-btn--small" data-quick-cancel>Fertig</button></div>';
+                    '<div class="pk-actions"><button type="submit" class="pk-btn pk-btn--small">Hinzufügen</button><button type="button" class="pk-btn pk-btn--plain pk-btn--small" data-quick-cancel>Fertig</button></div>';
                 sec.append(f);
             } else {
                 const b = el('button', 'pk-btn pk-btn--plain pk-btn--small pb-add');
@@ -481,7 +481,12 @@
         }
 
         // -- live: other people and the MCP server change cards too
-        const pageBusy = () => document.hidden || !!document.querySelector('dialog[open]') || !!st.drag
+        // a drag whose card is gone (dragend never came) does not hold the board for good
+        const dragging = () => {
+            if (st.drag && !$('.is-dragging', area) && Date.now() - st.drag.at > 1000) st.drag = null;
+            return !!st.drag;
+        };
+        const pageBusy = () => document.hidden || !!document.querySelector('dialog[open]') || dragging()
             || !!$$('[data-quick-input]').find((i) => i.value.trim() !== '' || i === document.activeElement);
         function scheduleLive() {
             clearTimeout(st.liveTimer);
@@ -547,10 +552,21 @@
             st.quick = null;
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', node.dataset.card);
-            st.drag = { id: Number(node.dataset.card), col: null, before: null, after: null };
+            gen++; // a live answer asked before the drag would put the card back
+            st.drag = { id: Number(node.dataset.card), col: null, before: null, after: null, at: Date.now() };
             requestAnimationFrame(() => node.classList.add('is-dragging'));
         });
+        const dragDone = () => {
+            if (!st.drag) return;
+            gen++;
+            placeholder.remove();
+            $$('.is-dragging', area).forEach((n) => n.classList.remove('is-dragging'));
+            st.drag = null;
+        };
+        document.addEventListener('dragend', dragDone);
+        document.addEventListener('drop', () => setTimeout(dragDone, 0));
         area.addEventListener('dragend', () => {
+            gen++;
             placeholder.remove();
             $$('.is-dragging', area).forEach((n) => n.classList.remove('is-dragging'));
             st.drag = null;
@@ -692,6 +708,7 @@
             for (const name of ['product_id', 'column_id', 'kind', 'priority', 'due']) f[name].dispatchEvent(new CustomEvent('pk-sync'));
         }
         function openDialog(title, v, card) {
+            gen++; // a live answer asked before the dialog opened is old
             st.dialog = { card, base: card ? snapshot(card) : null, items: [] };
             $('[data-card-dialog-title]', dlg).textContent = title;
             clearErrors(form);
@@ -716,7 +733,7 @@
         function openNew(colId) {
             const col = colId || (st.columns.find((c) => !c.done) || st.columns[0])?.id;
             if (!col) return;
-            openDialog('Karte anlegen', { title: '', description: '', product_id: quickProduct(), column_id: col, kind: 'feature', priority: 'normal', due: '', release: '', labels: [], checklist: [] }, null);
+            openDialog('Karte hinzufügen', { title: '', description: '', product_id: quickProduct(), column_id: col, kind: 'feature', priority: 'normal', due: '', release: '', labels: [], checklist: [] }, null);
         }
         function openCard(card) {
             if (card) openDialog('Karte bearbeiten', snapshot(card), card);
@@ -803,7 +820,7 @@
                     } else {
                         st.cards.push(await own(() => api('/api/cards', { method: 'POST', body: body() })));
                         render();
-                        toast('success', 'Karte angelegt.');
+                        toast('success', 'Karte hinzugefügt.');
                     }
                     dlg.close();
                 } catch (x) {
@@ -906,7 +923,7 @@
                     if (editing) await api('/api/products/' + editing, { method: 'PUT', body });
                     else await api('/api/products', { method: 'POST', body });
                     dlg.close();
-                    toast('success', editing ? 'Produkt gespeichert.' : 'Produkt angelegt.');
+                    toast('success', editing ? 'Produkt gespeichert.' : 'Produkt hinzugefügt.');
                     swap();
                 } catch (x) { fail(x, form); }
             });
@@ -975,7 +992,7 @@
                     if (editing) await api('/api/columns/' + editing, { method: 'PUT', body });
                     else await api('/api/columns', { method: 'POST', body });
                     dlg.close();
-                    toast('success', editing ? 'Spalte gespeichert.' : 'Spalte angelegt.');
+                    toast('success', editing ? 'Spalte gespeichert.' : 'Spalte hinzugefügt.');
                     swap();
                 } catch (x) { fail(x, form); }
             });
