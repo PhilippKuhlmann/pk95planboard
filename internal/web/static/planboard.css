@@ -91,6 +91,7 @@
 
 /* phones: "Löschen" on its own row, "Abbrechen" and "Speichern" together below it */
 @media (max-width: 480px) {
-  .pk-dialog__foot .pb-foot-start { flex-basis: 100%; margin-right: 0; }
-  .pk-dialog__foot .pb-foot-start + .pk-btn { margin-left: auto; }
+  .pk-dialog__foot:has(.pb-foot-start:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .pk-dialog__foot .pb-foot-start { grid-column: 1 / -1; justify-self: start; margin-right: 0; }
+  .pk-dialog__foot .pb-foot-start + .pk-btn { grid-column: 2; }
 }

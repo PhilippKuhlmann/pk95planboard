@@ -124,7 +124,6 @@ func (m *Manager) changeLocked(f func(*state)) error {
 	return os.Rename(tmp, path)
 }
 
-// sentence turns an error text into a sentence for the page.
 // shortError: what the page shows of a failed check, a short German sentence (the part before
 // the details, which name addresses and Go errors); the whole error goes to the log.
 func shortError(err error) string {
@@ -136,6 +135,7 @@ func shortError(err error) string {
 	return sentence(s)
 }
 
+// sentence turns an error text into a sentence for the page.
 func sentence(s string) string {
 	if s == "" {
 		return ""
