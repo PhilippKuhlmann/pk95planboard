@@ -247,12 +247,24 @@
         const form = $('[data-card-form]', dlg);
         const st = { columns: [], products: [], cards: [], filter: { product: 'all', kind: '', q: '' }, drag: null, quick: null, dialog: null, liveTimer: null };
 
+        // shown: the last answer drawn (live draws only when it differs); gen counts own changes,
+        // inflight how many are still on their way
+        let shown = '';
+        let gen = 0;
+        let inflight = 0;
         const apply = (data) => {
+            shown = JSON.stringify(data || null);
             st.columns = data?.columns || [];
             st.products = data?.products || [];
             st.cards = data?.cards || [];
         };
         try { apply(JSON.parse($('#pb-data', page).textContent)); } catch { apply(null); }
+        // own: an own change (move, save, quick add, delete); a live answer asked before it is dropped
+        async function own(fn) {
+            gen++;
+            inflight++;
+            try { return await fn(); } finally { inflight--; gen++; }
+        }
 
         // -- lookups
         const productOf = (card) => (card.product_id ? st.products.find((p) => p.id === card.product_id) || null : null);
@@ -439,8 +451,10 @@
             const quickText = $('[data-quick-input]', area)?.value || '';
             const caret = quickInput ? [quickInput.selectionStart, quickInput.selectionEnd] : null;
             const scroll = area.scrollLeft;
+            const pageY = window.scrollY;
             area.replaceChildren(...st.columns.map(columnNode));
             area.scrollLeft = scroll;
+            if (window.scrollY !== pageY) window.scrollTo({ top: pageY });
             const q = $('[data-quick-input]', area);
             if (q) {
                 q.value = quickText;
@@ -475,10 +489,15 @@
         }
         async function live() {
             if (!page.isConnected) return;
-            if (!pageBusy()) {
+            clearTimeout(st.liveTimer);
+            if (!pageBusy() && !inflight) {
+                const asked = gen;
                 try {
-                    apply(await api('/api/board'));
-                    render();
+                    const data = await api('/api/board');
+                    if (asked === gen && !inflight && !pageBusy() && JSON.stringify(data) !== shown) {
+                        apply(data);
+                        render();
+                    }
                 } catch { /* api showed the connection notice or the login */ }
             }
             scheduleLive();
@@ -499,7 +518,7 @@
             if (from !== colId) inColumn(from).forEach((c, i) => { c.position = i; });
             render();
             try {
-                replace(await api('/api/cards/' + card.id + '/move', { method: 'POST', body: { column_id: colId, index } }));
+                replace(await own(() => api('/api/cards/' + card.id + '/move', { method: 'POST', body: { column_id: colId, index } })));
                 const col = st.columns.find((c) => c.id === colId);
                 if (from !== colId && col && col.wip_limit && inColumn(colId).length > col.wip_limit) {
                     toast('error', '„' + col.name + '“ hat jetzt mehr Karten als das WIP-Limit (' + col.wip_limit + ').');
@@ -604,8 +623,8 @@
             if (!title) return;
             await busy(e.submitter, async () => {
                 try {
-                    const card = await api('/api/cards', { method: 'POST', body: { column_id: Number(f.dataset.quickForm), product_id: quickProduct(),
-                        title, description: '', kind: 'feature', priority: 'normal', due: '', release: '', labels: [], checklist: [] } });
+                    const card = await own(() => api('/api/cards', { method: 'POST', body: { column_id: Number(f.dataset.quickForm), product_id: quickProduct(),
+                        title, description: '', kind: 'feature', priority: 'normal', due: '', release: '', labels: [], checklist: [] } }));
                     st.cards.push(card);
                     input.value = '';
                     render();
@@ -776,13 +795,13 @@
                             send.base[f] = d.base[f];
                         }
                         if (Object.keys(send.base).length) {
-                            const saved = await api('/api/cards/' + d.card.id, { method: 'PUT', body: send });
+                            const saved = await own(() => api('/api/cards/' + d.card.id, { method: 'PUT', body: send }));
                             replace(saved);
                             if (saved.column_id !== d.card.column_id) await reload(); else render();
                         }
                         toast('success', 'Karte gespeichert.');
                     } else {
-                        st.cards.push(await api('/api/cards', { method: 'POST', body: body() }));
+                        st.cards.push(await own(() => api('/api/cards', { method: 'POST', body: body() })));
                         render();
                         toast('success', 'Karte angelegt.');
                     }
@@ -811,7 +830,7 @@
             if (!yes) return;
             await busy(e.currentTarget, async () => {
                 try {
-                    await api('/api/cards/' + d.card.id, { method: 'DELETE' });
+                    await own(() => api('/api/cards/' + d.card.id, { method: 'DELETE' }));
                     st.cards = st.cards.filter((c) => c.id !== d.card.id);
                     render();
                     delete dlg.dataset.dirty;
