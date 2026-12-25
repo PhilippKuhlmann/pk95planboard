@@ -18,7 +18,7 @@
     {{- end}}
 
     <div id="panel-columns"{{if ne $tab "columns"}} hidden{{end}}>
-        <section class="pk-panel pk-panel--flush pb-narrow">
+        <section class="pk-panel pk-panel--flush">
             <div class="pk-panel__head"><h2 class="pk-panel__title">Spalten</h2><p class="pk-muted pk-small">Von links nach rechts. Karten in einer Fertig-Spalte zählen als erledigt.</p></div>
             <div class="pk-tablewrap">
                 <table class="pk-table pk-table--stack" id="columns" data-columns>
@@ -56,7 +56,7 @@
     {{- if $d.Update}}
     <div id="panel-update"{{if ne $tab "update"}} hidden{{end}} data-update>
         <script type="application/json" id="pb-update">{{$d.Update}}</script>
-        <div class="pk-stack pb-narrow">
+        <div class="pk-stack">
             <section class="pk-panel">
                 <div class="pk-panel__head"><h2 class="pk-panel__title">Aktualisierung</h2></div>
                 <div class="pk-stack">
