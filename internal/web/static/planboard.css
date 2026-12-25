@@ -5,7 +5,6 @@
 
 /* ---- Spacing and widths ---- */
 .pb-pad { padding: var(--pk-space-4); }
-.pb-narrow { max-width: 780px; }
 .pb-skeleton-short { width: 40%; }
 .pb-notes { white-space: pre-line; }
 .pb-foot-start { margin-right: auto; }
