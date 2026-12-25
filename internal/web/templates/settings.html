@@ -1,4 +1,4 @@
-{{/* Einstellungen: the tabs "Spalten" (/settings: order, name, WIP limit, done flag) and
+{{/* Einstellungen: the areas "Spalten" (/settings: order, name, WIP limit, done flag) and
    "Aktualisierung" (/settings/update: new versions of PlanBoard itself, absent under Core).
    Actions in planboard.js (columns, update). */}}
 {{define "content"}}
@@ -10,14 +10,14 @@
         <div class="pk-actions"><button type="button" class="pk-btn" data-new-column{{if eq $tab "update"}} hidden{{end}}>{{icon "plus"}} Spalte hinzufügen</button></div>
     </div>
 
-    <div class="pk-tabs" role="tablist" aria-label="Einstellungen" data-settings-tabs>
-        <button type="button" role="tab" id="tab-columns" aria-controls="panel-columns" aria-selected="{{if eq $tab "columns"}}true{{else}}false{{end}}"{{if ne $tab "columns"}} tabindex="-1"{{end}} data-path="/settings">Spalten</button>
-        {{- if $d.Update}}
-        <button type="button" role="tab" id="tab-update" aria-controls="panel-update" aria-selected="{{if eq $tab "update"}}true{{else}}false{{end}}"{{if ne $tab "update"}} tabindex="-1"{{end}} data-path="/settings/update">Aktualisierung</button>
-        {{- end}}
-    </div>
+    {{- if $d.Update}}
+    <nav class="pk-tabbar" aria-label="Bereiche der Einstellungen">
+        <a href="/settings"{{if eq $tab "columns"}} aria-current="page"{{end}}>{{icon "list"}}<span>Spalten</span></a>
+        <a href="/settings/update"{{if eq $tab "update"}} aria-current="page"{{end}}>{{icon "download"}}<span>Aktualisierung</span></a>
+    </nav>
+    {{- end}}
 
-    <div role="tabpanel" id="panel-columns" aria-labelledby="tab-columns"{{if ne $tab "columns"}} hidden{{end}}>
+    <div id="panel-columns"{{if ne $tab "columns"}} hidden{{end}}>
         <section class="pk-panel pk-panel--flush pb-narrow">
             <div class="pk-panel__head"><h2 class="pk-panel__title">Spalten</h2><p class="pk-muted pk-small">Von links nach rechts. Karten in einer Fertig-Spalte zählen als erledigt.</p></div>
             <div class="pk-tablewrap">
@@ -54,7 +54,7 @@
     </div>
 
     {{- if $d.Update}}
-    <div role="tabpanel" id="panel-update" aria-labelledby="tab-update"{{if ne $tab "update"}} hidden{{end}} data-update>
+    <div id="panel-update"{{if ne $tab "update"}} hidden{{end}} data-update>
         <script type="application/json" id="pb-update">{{$d.Update}}</script>
         <div class="pk-stack pb-narrow">
             <section class="pk-panel">

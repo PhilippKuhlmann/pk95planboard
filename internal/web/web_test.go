@@ -246,10 +246,10 @@ func TestPages(t *testing.T) {
 			t.Errorf("%s: %d, want 200 with %s", path, w.Code, want)
 		}
 	}
-	// /settings/update opens its tab
+	// /settings/update opens its area
 	body := get(t, h, "/settings/update", c, "text/html").Body.String()
-	if !strings.Contains(body, `id="tab-update" aria-controls="panel-update" aria-selected="true"`) {
-		t.Error("/settings/update does not open the tab Aktualisierung")
+	if !strings.Contains(body, `<a href="/settings/update" aria-current="page">`) {
+		t.Error("/settings/update does not open the area Aktualisierung")
 	}
 	if w := get(t, h, "/", nil, "text/html"); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/login" {
 		t.Errorf("without a session: %d %s", w.Code, w.Header().Get("Location"))

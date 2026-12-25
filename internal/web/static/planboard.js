@@ -975,11 +975,6 @@
                     toast('success', 'Spalte „' + b.dataset.name + '“ gelöscht.');
                     swap();
                 } catch (x) { toast('error', x.message); }
-            } else if ((b = e.target.closest('[data-settings-tabs] [role="tab"]'))) {
-                history.replaceState(null, '', b.dataset.path);
-                document.title = 'PK95 PlanBoard - ' + (b.dataset.path === '/settings' ? 'Einstellungen' : 'Aktualisierung');
-                const add = $('[data-new-column]', page);
-                if (add) add.hidden = b.dataset.path !== '/settings';
             }
         });
         form.addEventListener('submit', async (e) => {
